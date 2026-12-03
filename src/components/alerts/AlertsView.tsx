@@ -85,6 +85,8 @@ export default function AlertsView({
           condition: alert.condition as "above" | "below",
           targetPrice: Number(alert.targetPrice),
           enabled: alert.enabled,
+          isArmed: alert.isArmed,
+          lastTriggeredAt: alert.lastTriggeredAt,
           createdAt: alert.createdAt,
           coinName: market?.name ?? alert.symbol,
           logoUrl: market?.logoUrl ?? "?",
