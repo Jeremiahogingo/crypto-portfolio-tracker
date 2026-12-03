@@ -19,15 +19,41 @@ authorization. The server must verify the session for the request.
 
 ## 2. Public market-data request
 
+### CoinGecko-backed routes
+
 1. The client calls a same-origin GET Route Handler under `/api/crypto/`.
-2. The handler parses and bounds query parameters.
-3. A server-side adapter calls CoinGecko or the news RSS aggregator.
-4. The adapter normalizes the upstream response into application types.
-5. Next.js fetch/route caching limits repeated origin requests.
-6. If an upstream dependency fails, the route may return fallback data with
-   `meta.source = "fallback"`.
-7. The client receives the `data`/`meta` envelope and should retain the source
-   indicator for diagnostics or user-facing freshness messaging.
+2. The handler parses and validates user-controlled query parameters.
+3. A server-side CoinGecko adapter builds the complete provider URL and
+   delegates to the process-level `UpstreamRequestCoordinator`.
+4. The coordinator checks the endpoint-specific freshness cache. Fresh
+   responses are returned without another provider request.
+5. Concurrent requests with the same URL share one in-flight operation.
+6. When a request is needed, the coordinator calls CoinGecko with a bounded
+   timeout. A successful response is stored with its original retrieval time.
+7. A 429 response starts or extends a provider-wide cooldown shared by global,
+   markets, and trending endpoints. The coordinator parses `Retry-After`
+   seconds or HTTP-date values and uses a safe default when the header is
+   missing or malformed.
+8. During cooldown, or after another upstream failure, a prior successful
+   response may be served as `cached` if it is no older than 15 minutes.
+   Without an acceptable cached response, the Route Handler returns its
+   static sample fallback with `meta.source = "fallback"`.
+9. The handler returns `data` and `meta`. `meta.source` is `live`,
+   `cached`, or `fallback`; cached responses retain the original
+   `fetchedAt` timestamp.
+
+The market Route Handlers are dynamic and return `Cache-Control: no-store`.
+The successful-response cache lives in the coordinator, not in the Next.js
+route response cache. Its cache, in-flight map, and cooldown are process-local.
+They do not coordinate across independent server processes or serverless
+instances.
+
+### News routes
+
+The news Route Handler calls the RSS/Atom aggregation adapter. It fetches
+configured feeds independently, tolerates partial failures, normalizes and
+deduplicates articles, and uses local fallback articles if every feed fails.
+Its caching is separate from the CoinGecko coordinator.
 
 These are public market-information endpoints. They must not be repurposed to
 return user-specific portfolio data without adding explicit authentication,
