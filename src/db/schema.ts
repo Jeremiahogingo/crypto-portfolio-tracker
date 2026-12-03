@@ -7,6 +7,7 @@ import {
   timestamp,
   numeric,
   boolean,
+  integer,
   pgPolicy,
   index,
   serial,
@@ -395,6 +396,17 @@ export const alerts = pgTable(
 
     enabled: boolean("enabled").notNull().default(true),
 
+    // Evaluation state is updated transactionally with notification creation.
+    // isArmed prevents repeated notifications while price remains beyond target.
+    isArmed: boolean("is_armed").notNull().default(true),
+    lastObservedPrice: numeric("last_observed_price", {
+      precision: 20,
+      scale: 8,
+    }),
+    lastEvaluatedAt: timestamp("last_evaluated_at", { withTimezone: true }),
+    lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true }),
+    triggerCount: integer("trigger_count").notNull().default(0),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -402,6 +414,19 @@ export const alerts = pgTable(
   (table) => [
     index("alerts_user_id_idx").on(table.userId),
     index("alerts_enabled_idx").on(table.enabled),
+
+    check(
+      "alerts_condition_check",
+      sql`${table.condition} IN ('above', 'below')`
+    ),
+    check(
+      "alerts_target_price_check",
+      sql`${table.targetPrice} > 0`
+    ),
+    check(
+      "alerts_trigger_count_check",
+      sql`${table.triggerCount} >= 0`
+    ),
 
     pgPolicy("alerts_select_own", {
       for: "select",
@@ -429,6 +454,127 @@ export const alerts = pgTable(
     }),
   ]
 );
+
+
+
+// --------------------------------------------------
+// Notifications and email outbox
+// --------------------------------------------------
+
+export type NotificationEmailStatus =
+  | "pending"
+  | "processing"
+  | "sent"
+  | "failed";
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+
+    // Preserve notification history if the source alert is later deleted.
+    alertId: uuid("alert_id").references(() => alerts.id, {
+      onDelete: "set null",
+    }),
+
+    alertTriggerSequence: integer("alert_trigger_sequence").notNull(),
+
+    coinId: text("coin_id").notNull(),
+    symbol: text("symbol").notNull(),
+    condition: text("condition").$type<"above" | "below">().notNull(),
+
+    targetPrice: numeric("target_price", {
+      precision: 20,
+      scale: 8,
+    }).notNull(),
+
+    observedPrice: numeric("observed_price", {
+      precision: 20,
+      scale: 8,
+    }).notNull(),
+
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+
+    readAt: timestamp("read_at", { withTimezone: true }),
+
+    // The notification itself is the durable email outbox record.
+    emailStatus: text("email_status")
+      .$type<NotificationEmailStatus>()
+      .notNull()
+      .default("pending"),
+
+    emailAttempts: integer("email_attempts").notNull().default(0),
+    emailNextAttemptAt: timestamp("email_next_attempt_at", {
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+
+    emailLockedAt: timestamp("email_locked_at", { withTimezone: true }),
+    emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+    resendEmailId: text("resend_email_id"),
+    emailIdempotencyKey: text("email_idempotency_key").notNull(),
+    emailLastError: text("email_last_error"),
+  },
+  (table) => [
+    index("notifications_user_created_idx").on(
+      table.userId,
+      table.createdAt
+    ),
+    index("notifications_email_queue_idx").on(
+      table.emailStatus,
+      table.emailNextAttemptAt
+    ),
+
+    unique("notifications_alert_sequence_unique").on(
+      table.alertId,
+      table.alertTriggerSequence
+    ),
+    unique("notifications_email_idempotency_key_unique").on(
+      table.emailIdempotencyKey
+    ),
+
+    check(
+      "notifications_condition_check",
+      sql`${table.condition} IN ('above', 'below')`
+    ),
+    check(
+      "notifications_email_status_check",
+      sql`${table.emailStatus} IN ('pending', 'processing', 'sent', 'failed')`
+    ),
+    check(
+      "notifications_email_attempts_check",
+      sql`${table.emailAttempts} >= 0`
+    ),
+    check(
+      "notifications_alert_sequence_check",
+      sql`${table.alertTriggerSequence} > 0`
+    ),
+
+    // User-scoped reads/updates. Inserts are performed by the trusted
+    // server-side evaluator and never directly by a browser client.
+    pgPolicy("notifications_select_own", {
+      for: "select",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("notifications_update_own", {
+      for: "update",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+      withCheck: sql`auth.uid() = user_id`,
+    }),
+  ]
+).enableRLS();
 
 // --------------------------------------------------
 // Relations
@@ -481,3 +627,6 @@ export type NewWatchlistItem = typeof watchlistItems.$inferInsert;
 
 export type Alert = typeof alerts.$inferSelect;
 export type NewAlert = typeof alerts.$inferInsert;
+
+export type Notification = typeof notifications.$inferSelect;
+export type NewNotification = typeof notifications.$inferInsert;
