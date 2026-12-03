@@ -64,7 +64,7 @@ The system emphasizes:
 - Browse normalized cryptocurrency market listings.
 - View aggregate market statistics and dominance metrics.
 - View trending assets.
-- Use market-data fallbacks when an upstream provider is unavailable.
+- Reuse successful CoinGecko responses within endpoint-specific freshness windows, deduplicate concurrent requests, and distinguish live, cached, and sample fallback data.
 
 ### Portfolio analytics
 
@@ -126,10 +126,20 @@ flowchart TD
     Domain --> Ledger[Decimal ledger and analytics]
     Ledger --> ORM[Drizzle ORM / postgres-js]
     ORM --> DB[(Supabase PostgreSQL)]
-    Routes --> Providers[CoinGecko and RSS/Atom adapters]
-    Providers --> Cache[Server-side caching and fallback layer]
-    Cache --> Routes
+    Routes --> Adapter[Server-side market adapters]
+    Adapter --> Coordinator[CoinGecko request coordinator]
+    Coordinator --> Provider[CoinGecko API]
+    Coordinator --> MemoryCache[(Process-local success cache)]
+    Coordinator --> Routes
+    Adapter --> News[RSS and Atom news aggregator]
+    News --> Routes
+    Routes --> Browser
 ```
+
+The CoinGecko coordinator owns successful-response caching, same-key request
+deduplication, stale-data reuse, and a provider-wide 429 cooldown. The
+coordinator is process-local; it is not a distributed cache or cross-instance
+rate limiter.
 
 ### Main code areas
 
@@ -180,12 +190,17 @@ The currently documented HTTP API is GET-only and provides public market/news in
 
 Base URL for local development: `http://localhost:3000`.
 
-| Method and path | Purpose | Route revalidation |
-|---|---|---:|
-| `GET /api/crypto/global` | Aggregate market statistics | 120 seconds |
-| `GET /api/crypto/markets` | Normalized market coin list | 60 seconds |
-| `GET /api/crypto/trending` | Trending assets | 300 seconds |
-| `GET /api/crypto/news` | Aggregated RSS/Atom news | 300 seconds |
+| Method and path | Purpose | Data freshness / cache behaviour |
+|---|---|---|
+| `GET /api/crypto/global` | Aggregate market statistics | 120-second coordinator freshness |
+| `GET /api/crypto/markets` | Normalized market coin list | 60-second coordinator freshness |
+| `GET /api/crypto/trending` | Trending assets | 300-second coordinator freshness |
+| `GET /api/crypto/news` | Aggregated RSS/Atom news | 300-second news cache |
+
+The global, markets, and trending handlers are dynamic and return
+`Cache-Control: no-store`. Their upstream successes are cached in the
+server-side CoinGecko coordinator rather than the Next.js route response
+cache. The news route has its own feed-aggregation cache behaviour.
 
 ### Query parameters
 
@@ -215,14 +230,61 @@ Market endpoints use a normalized response envelope similar to:
 {
   "data": "<route-specific payload>",
   "meta": {
-    "source": "live",
-    "fetchedAt": "2026-11-19T08:00:00.000Z",
+    "source": "cached",
+    "fetchedAt": "2026-11-22T08:00:00.000Z",
     "count": 1
   }
 }
 ```
 
-`meta.source` identifies whether the route used live upstream data or local fallback data. A successful HTTP response can contain fallback data when an upstream service is unavailable. Clients that need to communicate freshness should inspect this metadata.
+For the CoinGecko-backed routes, `meta.source` has three possible values:
+
+- `live`: a successful provider response returned within that endpoint's
+  freshness window. This may be a fresh in-memory response; it does not mean
+  a new upstream request was made for every browser request.
+- `cached`: a previously successful provider response reused after an
+  upstream failure or while the shared provider cooldown is active.
+  `fetchedAt` retains the original successful upstream retrieval time.
+- `fallback`: static sample data is returned because no acceptable successful
+  response is available. Its `fetchedAt` is the fallback response generation
+  time.
+
+A successful HTTP response is not proof that the data is live. Clients must
+inspect `meta.source` and, when relevant, the age indicated by `meta.fetchedAt`.
+
+### CoinGecko coordinator and rate-limit behaviour
+
+The CoinGecko-backed endpoints use an in-process `UpstreamRequestCoordinator`:
+
+| Endpoint | Freshness window | Maximum stale age |
+|---|---:|---:|
+| Global statistics | 120 seconds | 15 minutes |
+| Market listings | 60 seconds | 15 minutes |
+| Trending assets | 300 seconds | 15 minutes |
+
+The coordinator:
+
+- Keys successful responses by the complete provider URL, including query
+  parameters, so different market filters and pages have separate entries.
+- Deduplicates concurrent requests that use the same key.
+- Keeps a bounded in-memory cache (up to 256 entries) and removes entries
+  beyond their configured stale-age limit.
+- Applies one provider-wide cooldown after HTTP 429 responses, shared by
+  global, markets, and trending requests.
+- Parses `Retry-After` as non-negative integer seconds or an HTTP date. A
+  missing or malformed value uses a 60-second default cooldown.
+- Reuses a previous successful response for up to 15 minutes if an upstream
+  refresh fails; otherwise the route returns its static sample fallback.
+
+The cache and cooldown are **process-local** and survive Next.js development
+hot reloads through a `globalThis` singleton. They are not shared across
+multiple Node.js processes, serverless instances, or regions. A horizontally
+scaled deployment that needs one global quota/cache requires a shared store
+and distributed coordination.
+
+The coordinator owns the upstream cache. Market Route Handlers are dynamic
+and send `Cache-Control: no-store, max-age=0` so a browser or intermediary does
+not confuse an HTTP response cache with the coordinator's source metadata.
 
 Examples:
 
@@ -391,7 +453,7 @@ The repository has two test suites:
 npm test
 ```
 
-These cover decimal parsing and formatting, BUY/SELL/ADJUSTMENT replay, weighted-average cost, precision boundaries, zero-quantity corrections, oversell handling, and the exclusion of adjustments from cash-flow analytics.
+These cover decimal parsing and formatting, BUY/SELL/ADJUSTMENT replay, weighted-average cost, precision boundaries, zero-quantity corrections, oversell handling, and the exclusion of adjustments from cash-flow analytics. They also cover market normalization, pagination and query validation, canonical React Query cache keys, source provenance, upstream request deduplication, stale-cache limits, and CoinGecko rate-limit cooldown behaviour.
 
 ### PostgreSQL integration tests
 
@@ -454,7 +516,8 @@ Do not run a schema migration from an unreviewed local working tree against prod
 The following boundaries should be understood when interpreting application output:
 
 - Market data is cached provider data, not a guaranteed real-time exchange feed.
-- Market and news routes may return local fallback data when an upstream service fails; inspect `meta.source` when freshness matters.
+- CoinGecko market routes distinguish `live`, `cached`, and `fallback` data; inspect `meta.source` and `meta.fetchedAt` when freshness matters.
+- The CoinGecko success cache and 429 cooldown are process-local. They are not shared between independently running production instances.
 - The current transaction ledger supports weighted-average cost, not tax-lot accounting such as FIFO or specific identification.
 - Transaction records alone do not provide historical daily portfolio valuations. That requires stored position and/or price snapshots.
 - The project is not a wallet, exchange, broker, or trade-execution platform.
