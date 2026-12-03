@@ -24,6 +24,9 @@ export interface ServerEnvironmentInput {
   databaseUrl?: string;
   coinGeckoBaseUrl?: string;
   coinGeckoDemoApiKey?: string;
+  resendApiKey?: string;
+  resendFromEmail?: string;
+  alertsCronSecret?: string;
   nodeEnv?: string;
 }
 
@@ -31,6 +34,9 @@ export interface ServerEnvironment {
   databaseUrl: string;
   coinGeckoBaseUrl: string;
   coinGeckoDemoApiKey?: string;
+  resendApiKey?: string;
+  resendFromEmail?: string;
+  alertsCronSecret?: string;
 }
 
 const DEFAULT_COINGECKO_BASE_URL =
@@ -228,9 +234,37 @@ export function parseServerEnvironment(
     );
   }
 
+  const resendApiKey = input.resendApiKey?.trim() || undefined;
+  const resendFromEmail = input.resendFromEmail?.trim() || undefined;
+  const alertsCronSecret = input.alertsCronSecret?.trim() || undefined;
+
+  if (resendApiKey && !resendFromEmail) {
+    throw new Error(
+      "Environment configuration error: RESEND_FROM_EMAIL is required when RESEND_API_KEY is configured."
+    );
+  }
+
+  if (
+    resendFromEmail &&
+    (resendFromEmail.length > 320 || /[\\r\\n]/.test(resendFromEmail))
+  ) {
+    throw new Error(
+      "Environment configuration error: RESEND_FROM_EMAIL is invalid."
+    );
+  }
+
+  if (alertsCronSecret && alertsCronSecret.length < 32) {
+    throw new Error(
+      "Environment configuration error: ALERTS_CRON_SECRET must contain at least 32 characters."
+    );
+  }
+
   return {
     databaseUrl,
     coinGeckoBaseUrl,
     coinGeckoDemoApiKey: normalizedApiKey || undefined,
+    resendApiKey,
+    resendFromEmail,
+    alertsCronSecret,
   };
 }
