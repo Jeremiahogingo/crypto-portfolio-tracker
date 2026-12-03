@@ -1,0 +1,47 @@
+ALTER TABLE "alerts"
+  ADD COLUMN "is_armed" boolean NOT NULL DEFAULT true,
+  ADD COLUMN "last_observed_price" numeric(20, 8),
+  ADD COLUMN "last_evaluated_at" timestamptz,
+  ADD COLUMN "last_triggered_at" timestamptz,
+  ADD COLUMN "trigger_count" integer NOT NULL DEFAULT 0;
+
+ALTER TABLE "alerts"
+  ADD CONSTRAINT "alerts_condition_check" CHECK ("condition" IN ('above', 'below')),
+  ADD CONSTRAINT "alerts_target_price_check" CHECK ("target_price" > 0),
+  ADD CONSTRAINT "alerts_trigger_count_check" CHECK ("trigger_count" >= 0);
+
+CREATE TABLE "notifications" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "user_id" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  "alert_id" uuid REFERENCES "alerts"("id") ON DELETE SET NULL,
+  "alert_trigger_sequence" integer NOT NULL,
+  "coin_id" text NOT NULL,
+  "symbol" text NOT NULL,
+  "condition" text NOT NULL CHECK ("condition" IN ('above', 'below')),
+  "target_price" numeric(20, 8) NOT NULL,
+  "observed_price" numeric(20, 8) NOT NULL,
+  "title" text NOT NULL,
+  "message" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "read_at" timestamptz,
+  "email_status" text NOT NULL DEFAULT 'pending'
+    CHECK ("email_status" IN ('pending', 'processing', 'sent', 'failed')),
+  "email_attempts" integer NOT NULL DEFAULT 0 CHECK ("email_attempts" >= 0),
+  "email_next_attempt_at" timestamptz NOT NULL DEFAULT now(),
+  "email_locked_at" timestamptz,
+  "email_sent_at" timestamptz,
+  "resend_email_id" text,
+  "email_idempotency_key" text NOT NULL UNIQUE,
+  "email_last_error" text,
+  CONSTRAINT "notifications_alert_sequence_check" CHECK ("alert_trigger_sequence" > 0),
+  CONSTRAINT "notifications_alert_sequence_unique" UNIQUE ("alert_id", "alert_trigger_sequence)
+);
+
+CREATE INDEX "notifications_user_created_idx" ON "notifications" ("user_id", "created_at" DESC);
+CREATE INDEX "notifications_email_queue_idx" ON "notifications" ("email_status", "email_next_attempt_at");
+
+ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "notifications_select_own" ON "notifications"
+  FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "notifications_update_own" ON "notifications"
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
