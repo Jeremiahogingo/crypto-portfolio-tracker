@@ -1,13 +1,12 @@
 import "server-only";
 
-import { and, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { alerts, notifications } from "@/db/schema";
 import { getMarkets } from "@/lib/api/coingecko";
 import { normalizeCoin } from "@/lib/api/normalize";
 import { evaluateAlert } from "@/lib/alerts/evaluation";
 import { sendAlertEmail } from "@/lib/alerts/email";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const MAX_ALERTS_PER_RUN = 200;
 const MAX_EMAIL_ATTEMPTS = 6;
@@ -51,7 +50,7 @@ export async function evaluateEnabledAlerts(): Promise<{ evaluated: number; trig
     const inserted = await db.transaction(async (tx) => {
       // Lock the current row; a concurrent worker must re-read its armed state.
       const locked = await tx.execute(sql`SELECT id, user_id, coin_id, symbol, condition, target_price, enabled, is_armed, trigger_count FROM alerts WHERE id = ${alert.id} AND enabled = true FOR UPDATE`);
-      const row = (locked as unknown as { rows?: Array<Record<string, unknown>> }).rows?.[0];
+      const row = (locked as unknown as Array<Record<string, unknown>>)[0];
       if (!row) return false;
 
       const currentArmed = Boolean(row.is_armed);
@@ -122,18 +121,18 @@ export async function deliverPendingAlertEmails(): Promise<{ sent: number; retri
     RETURNING n.id, n.user_id, n.title, n.message, n.email_attempts, n.email_idempotency_key
   `);
 
-  const rows = (claimed as unknown as { rows?: Array<Record<string, unknown>> }).rows ?? [];
-  let sent = 0, retried = 0, skipped = 0;
-  const admin = createSupabaseAdminClient();
+  const rows = claimed as unknown as Array<Record<string, unknown>>;
+  let sent = 0, retried = 0;
 
   for (const row of rows) {
     const id = String(row.id);
     const attempts = Number(row.email_attempts);
     try {
-      const { data, error } = await admin.auth.admin.getUserById(String(row.user_id));
-      if (error || !data.user?.email) throw new Error("Notification recipient has no verified account email.");
+      const recipientRows = await db.execute(sql`SELECT email FROM auth.users WHERE id = ${String(row.user_id)} LIMIT 1`);
+      const recipient = (recipientRows as unknown as Array<{ email: string | null }>)[0];
+      if (!recipient?.email) throw new Error("Notification recipient has no account email.");
       const result = await sendAlertEmail({
-        to: data.user.email,
+        to: recipient.email,
         subject: String(row.title),
         text: String(row.message),
         idempotencyKey: String(row.email_idempotency_key),
@@ -156,5 +155,5 @@ export async function deliverPendingAlertEmails(): Promise<{ sent: number; retri
     }
   }
 
-  return { sent, retried, skipped };
+  return { sent, retried, skipped: 0 };
 }
