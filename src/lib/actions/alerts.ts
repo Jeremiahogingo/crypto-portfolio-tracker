@@ -72,6 +72,7 @@ export async function createAlert(
       symbol: parsed.data.symbol,
       condition: parsed.data.condition,
       targetPrice: parsed.data.targetPrice.toString(),
+      isArmed: true,
     });
   } catch (err) {
     console.error("[createAlert] failed", err);
@@ -97,7 +98,7 @@ export async function toggleAlert(
   try {
     const result = await db
       .update(alerts)
-      .set({ enabled: parsed.data.enabled === "true" })
+      .set({ enabled: parsed.data.enabled === "true", isArmed: true })
       .where(
         and(
           eq(alerts.id, parsed.data.alertId),
