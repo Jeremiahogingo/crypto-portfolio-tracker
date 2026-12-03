@@ -9,6 +9,8 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 import Skeleton from "@/components/ui/Skeleton";
 import { useMarkets } from "@/hooks/useMarkets";
 import { formatPercent } from "@/utils/format";
+import Link from "next/link";
+import { getNotifications } from "@/lib/notifications/queries";
 import type { ShellUser } from "./DashboardShell";
 
 interface NavbarProps {
@@ -18,10 +20,11 @@ interface NavbarProps {
 
 const TICKER_IDS = ["bitcoin", "ethereum"];
 
-export default function Navbar({
+export default async function Navbar({
   user,
   onMenuToggle,
 }: NavbarProps) {
+  const notificationSummary = await getNotifications(1);
   const { coins, meta, isLoading } = useMarkets({
     ids: TICKER_IDS,
     per_page: TICKER_IDS.length,
@@ -102,13 +105,18 @@ export default function Navbar({
         <div className="flex items-center gap-2">
           <ThemeToggle />
 
-          <button
+          <Link
+            href="/notifications"
             className="relative p-2 text-secondary hover:text-text"
-            aria-label="Notifications"
+            aria-label={`Notifications, ${notificationSummary.unreadCount} unread`}
           >
             🔔
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-danger" />
-          </button>
+            {notificationSummary.unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+                {notificationSummary.unreadCount > 99 ? "99+" : notificationSummary.unreadCount}
+              </span>
+            )}
+          </Link>
 
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-sm font-medium">
             {user.initials}
