@@ -193,7 +193,7 @@ The exact page composition and access behaviour are defined by the current sourc
 
 ## HTTP API
 
-The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (GET for the external scheduler and POST for manual invocation).
+The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (QStash signed POST for scheduling and Bearer-authenticated GET for manual invocation).
 
 Base URL for local development: `http://localhost:3000`.
 
