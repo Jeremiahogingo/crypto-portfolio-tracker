@@ -27,6 +27,8 @@ export interface ServerEnvironmentInput {
   resendApiKey?: string;
   resendFromEmail?: string;
   alertsCronSecret?: string;
+  qstashCurrentSigningKey?: string;
+  qstashNextSigningKey?: string;
   nodeEnv?: string;
 }
 
@@ -37,6 +39,8 @@ export interface ServerEnvironment {
   resendApiKey?: string;
   resendFromEmail?: string;
   alertsCronSecret?: string;
+  qstashCurrentSigningKey?: string;
+  qstashNextSigningKey?: string;
 }
 
 const DEFAULT_COINGECKO_BASE_URL =
@@ -237,6 +241,14 @@ export function parseServerEnvironment(
   const resendApiKey = input.resendApiKey?.trim() || undefined;
   const resendFromEmail = input.resendFromEmail?.trim() || undefined;
   const alertsCronSecret = input.alertsCronSecret?.trim() || undefined;
+  const qstashCurrentSigningKey = input.qstashCurrentSigningKey?.trim() || undefined;
+  const qstashNextSigningKey = input.qstashNextSigningKey?.trim() || undefined;
+
+  if (Boolean(qstashCurrentSigningKey) !== Boolean(qstashNextSigningKey)) {
+    throw new Error(
+      "Environment configuration error: QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY must be configured together."
+    );
+  }
 
   if (resendApiKey && !resendFromEmail) {
     throw new Error(
@@ -265,5 +277,7 @@ export function parseServerEnvironment(
     resendApiKey,
     resendFromEmail,
     alertsCronSecret,
+    qstashCurrentSigningKey,
+    qstashNextSigningKey,
   };
 }
