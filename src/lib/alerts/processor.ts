@@ -199,9 +199,18 @@ export async function deliverPendingAlertEmails(): Promise<{
   skipped: number;
 }> {
   const now = new Date();
-  const retryCutoff = new Date(now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS);
+  const retryCutoff = new Date(
+    now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS
+  );
+  const staleLeaseCutoff = new Date(
+    now.getTime() - EMAIL_LOCK_LEASE_MS
+  );
 
-  const staleLeaseCutoff = new Date(now.getTime() - EMAIL_LOCK_LEASE_MS);
+  // Raw Drizzle SQL parameters must be strings here.
+  // PostgreSQL explicitly casts them to timestamptz.
+  const nowIso = now.toISOString();
+  const retryCutoffIso = retryCutoff.toISOString();
+  const staleLeaseCutoffIso = staleLeaseCutoff.toISOString();
 
   // Finalize expired/exhausted jobs only after the previous worker lease has
   // expired. An active worker must be allowed to finish its current request.
@@ -211,7 +220,7 @@ export async function deliverPendingAlertEmails(): Promise<{
         email_locked_at = NULL,
         email_last_error = CASE
           WHEN email_first_attempt_at IS NOT NULL
-               AND email_first_attempt_at < ${retryCutoff}
+              AND email_first_attempt_at < ${retryCutoffIso}::timestamptz
             THEN 'Resend idempotency retry window expired; manual review is required.'
           ELSE 'Email retry attempt limit reached; manual review is required.'
         END
@@ -219,12 +228,12 @@ export async function deliverPendingAlertEmails(): Promise<{
       AND (
         email_status = 'pending'
         OR email_locked_at IS NULL
-        OR email_locked_at < ${staleLeaseCutoff}
+        OR email_locked_at < ${staleLeaseCutoffIso}::timestamptz
       )
       AND (
         (
           email_first_attempt_at IS NOT NULL
-          AND email_first_attempt_at < ${retryCutoff}
+          AND email_first_attempt_at < ${retryCutoffIso}::timestamptz
         )
         OR email_attempts >= ${MAX_ALERT_EMAIL_ATTEMPTS}
       )
@@ -236,19 +245,28 @@ export async function deliverPendingAlertEmails(): Promise<{
     WITH candidates AS (
       SELECT id FROM notifications
       WHERE email_status IN ('pending', 'processing')
-        AND email_next_attempt_at <= ${now}
+        AND email_next_attempt_at <= ${nowIso}::timestamptz
         AND email_attempts < ${MAX_ALERT_EMAIL_ATTEMPTS}
-        AND (email_locked_at IS NULL OR email_locked_at < ${new Date(now.getTime() - EMAIL_LOCK_LEASE_MS)})
-        AND (email_first_attempt_at IS NULL OR email_first_attempt_at >= ${retryCutoff})
+        AND (
+          email_locked_at IS NULL
+          OR email_locked_at < ${staleLeaseCutoffIso}::timestamptz
+        )
+        AND (
+          email_first_attempt_at IS NULL
+          OR email_first_attempt_at >= ${retryCutoffIso}::timestamptz
+        )
       ORDER BY created_at
       LIMIT ${MAX_EMAILS_PER_RUN}
       FOR UPDATE SKIP LOCKED
     )
     UPDATE notifications n
     SET email_status = 'processing',
-        email_locked_at = ${now},
+        email_locked_at = ${nowIso}::timestamptz,
         email_attempts = n.email_attempts + 1,
-        email_first_attempt_at = COALESCE(n.email_first_attempt_at, ${now})
+        email_first_attempt_at = COALESCE(
+          n.email_first_attempt_at,
+          ${nowIso}::timestamptz
+        )
     FROM candidates c
     WHERE n.id = c.id
     RETURNING n.id, n.title, n.message, n.email_attempts,
