@@ -20,7 +20,7 @@ import {
 } from "@/lib/alerts/delivery-policy";
 import { ResendDeliveryError, sendAlertEmail } from "@/lib/alerts/email";
 
-const MAX_ALERTS_PER_RUN = 200;
+const MAX_ALERTS_PER_RUN = 100;
 const MAX_EMAILS_PER_RUN = 20;
 const EMAIL_DELIVERY_CONCURRENCY = 5;
 const EMAIL_LOCK_LEASE_MS = 5 * 60 * 1_000;
