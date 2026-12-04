@@ -105,10 +105,12 @@ transactions. It is not equivalent to the explicit delete-holding operation.
 
 ## 7. Scheduled alert evaluation and notification delivery
 
-1. An external scheduler calls `GET /api/cron/alerts` at the configured cadence.
-   The route also accepts `POST` for protected manual invocation.
-2. The route checks `Authorization: Bearer <CRON_SECRET>` using a
-   constant-time comparison. The secret is server-only.
+1. QStash sends a signed `POST /api/cron/alerts` at the configured
+   five-minute cadence.
+2. The route verifies the `Upstash-Signature` against the raw request body,
+   exact configured endpoint URL, issuer, time claims, and current/next
+   signing keys. Manual `GET` requests use the constant-time
+   `CRON_SECRET` Bearer check.
 3. The evaluator selects a bounded batch of enabled alerts in
    least-recently-evaluated order. It requests their prices using the strict
    upstream-only CoinGecko mode; it does not accept a coordinator cache hit,
