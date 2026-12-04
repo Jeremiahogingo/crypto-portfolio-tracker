@@ -38,7 +38,6 @@ export async function evaluateEnabledAlerts(): Promise<{
     .select({
       id: alerts.id,
       coinId: alerts.coinId,
-      createdAt: alerts.createdAt,
     })
     .from(alerts)
     .where(eq(alerts.enabled, true))
@@ -201,14 +200,33 @@ export async function deliverPendingAlertEmails(): Promise<{
   const now = new Date();
   const retryCutoff = new Date(now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS);
 
-  const expired = await db.execute(sql`
+  // Finalize retries that have exhausted their attempt budget, including a
+  // worker that crashed after claiming the last permitted attempt.
+  const finalized = await db.execute(sql`
     UPDATE notifications
     SET email_status = 'failed',
         email_locked_at = NULL,
-        email_last_error = 'Resend idempotency retry window expired; manual review is required.'
+        email_last_error = CASE
+          WHEN email_first_attempt_at IS NOT NULL
+               AND email_first_attempt_at < ${retryCutoff}
+            THEN 'Resend idempotency retry window expired; manual review is required.'
+          ELSE 'Email retry attempt limit reached; manual review is required.'
+        END
     WHERE email_status IN ('pending', 'processing')
-      AND email_first_attempt_at IS NOT NULL
-      AND email_first_attempt_at < ${retryCutoff}
+      AND (
+        (
+          email_first_attempt_at IS NOT NULL
+          AND email_first_attempt_at < ${retryCutoff}
+        )
+        OR (
+          email_attempts >= ${MAX_ALERT_EMAIL_ATTEMPTS}
+          AND (
+            email_status = 'pending'
+            OR email_locked_at IS NULL
+            OR email_locked_at < ${new Date(now.getTime() - EMAIL_LOCK_LEASE_MS)}
+          )
+        )
+      )
     RETURNING id
   `);
 
@@ -240,7 +258,7 @@ export async function deliverPendingAlertEmails(): Promise<{
   const rows = claimed as unknown as Array<Record<string, unknown>>;
   let sent = 0;
   let retried = 0;
-  let failed = (expired as unknown as Array<{ id: string }>).length;
+  let failed = (finalized as unknown as Array<{ id: string }>).length;
 
   for (const row of rows) {
     const id = String(row.id);
