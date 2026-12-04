@@ -89,6 +89,12 @@ Email delivery uses Resend. Configure `RESEND_API_KEY` and a verified
 still created, but email delivery is marked unavailable and is not queued for
 later automatic sending. Never commit real values.
 
+The GitHub Actions M3 acceptance step requires repository Actions secrets
+`M3_DATABASE_URL`, `M3_TEST_USER_A_ID`, and `M3_TEST_USER_B_ID`. Point the database URL at a
+dedicated staging/test Supabase database and use two dedicated Auth test-user
+UUIDs. The workflow fails if any of these secrets is missing; do not use
+production customer identities or paste database credentials into CI logs.
+
 The worker runs alert evaluation and email delivery as independent stages.
 Alert evaluation requires a successful upstream CoinGecko response and does
 not use fresh-cache, stale-cache, or fallback quotes. The database migration
