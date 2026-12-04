@@ -10,6 +10,7 @@ The production build currently contains routes for:
 - Markets (`/markets`)
 - News (`/news`)
 - Alerts (`/alerts`)
+- Notifications (`/notifications`)
 - Watchlist (`/watchlist`)
 - Settings (`/settings`)
 - Onboarding (`/onboarding`)
@@ -93,5 +94,5 @@ The project is not documented as:
 - A guaranteed real-time market data terminal.
 
 Exchange synchronization, CSV import/export, tax reports, snapshots, additional
-providers, and notification workers should be treated as future work unless
+providers, and push notifications should be treated as future work unless
 present in the current source and deployment.
