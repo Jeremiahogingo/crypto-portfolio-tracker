@@ -27,7 +27,29 @@ const EMAIL_LOCK_LEASE_MS = 5 * 60 * 1_000;
 
 type EvaluationOutcome = "triggered" | "evaluated" | "skipped" | "missing";
 
-export async function evaluateEnabledAlerts(): Promise<{
+export interface EvaluateEnabledAlertsOptions {
+  /**
+   * Optional alert scope for isolated database integration tests.
+   * Production cron calls omit this and process the normal fair batch.
+   */
+  alertIds?: readonly string[];
+  /** Injectable upstream client for deterministic integration tests. */
+  marketFetcher?: typeof getMarkets;
+}
+
+export interface DeliverPendingAlertEmailsOptions {
+  /**
+   * Optional notification scope for isolated database integration tests.
+   * Production cron calls omit this and drain the normal eligible queue.
+   */
+  notificationIds?: readonly string[];
+  /** Injectable sender for testing queue behavior without calling Resend. */
+  emailSender?: typeof sendAlertEmail;
+}
+
+export async function evaluateEnabledAlerts(
+  options: EvaluateEnabledAlertsOptions = {}
+): Promise<{
   evaluated: number;
   triggered: number;
   skipped: number;
@@ -41,7 +63,14 @@ export async function evaluateEnabledAlerts(): Promise<{
       coinId: alerts.coinId,
     })
     .from(alerts)
-    .where(eq(alerts.enabled, true))
+    .where(
+      options.alertIds === undefined
+        ? eq(alerts.enabled, true)
+        : and(
+            eq(alerts.enabled, true),
+            inArray(alerts.id, [...options.alertIds])
+          )
+    )
     .orderBy(sql`${alerts.lastEvaluatedAt} ASC NULLS FIRST`, asc(alerts.createdAt))
     .limit(MAX_ALERTS_PER_RUN);
 
@@ -51,7 +80,7 @@ export async function evaluateEnabledAlerts(): Promise<{
   let response: Awaited<ReturnType<typeof getMarkets>>;
 
   try {
-    response = await getMarkets(
+    response = await (options.marketFetcher ?? getMarkets)(
       { ids, per_page: ids.length, vs_currency: "usd" },
       { requireUpstream: true }
     );
@@ -192,12 +221,26 @@ export async function evaluateEnabledAlerts(): Promise<{
   return { evaluated, triggered, skipped };
 }
 
-export async function deliverPendingAlertEmails(): Promise<{
+export async function deliverPendingAlertEmails(
+  options: DeliverPendingAlertEmailsOptions = {}
+): Promise<{
   sent: number;
   retried: number;
   failed: number;
   skipped: number;
 }> {
+  if (options.notificationIds?.length === 0) {
+    return { sent: 0, retried: 0, failed: 0, skipped: 0 };
+  }
+
+  const notificationIdFilter = options.notificationIds === undefined
+    ? sql` `
+    : sql`AND id IN (${sql.join(
+        options.notificationIds.map((id) => sql`${id}::uuid`),
+        sql`, `
+      )})`;
+
+  const emailSender = options.emailSender ?? sendAlertEmail;
   const now = new Date();
   const retryCutoff = new Date(
     now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS
@@ -225,6 +268,7 @@ export async function deliverPendingAlertEmails(): Promise<{
           ELSE 'Email retry attempt limit reached; manual review is required.'
         END
     WHERE email_status IN ('pending', 'processing')
+      ${notificationIdFilter}
       AND (
         email_status = 'pending'
         OR email_locked_at IS NULL
@@ -245,6 +289,7 @@ export async function deliverPendingAlertEmails(): Promise<{
     WITH candidates AS (
       SELECT id FROM notifications
       WHERE email_status IN ('pending', 'processing')
+        ${notificationIdFilter}
         AND email_next_attempt_at <= ${nowIso}::timestamptz
         AND email_attempts < ${MAX_ALERT_EMAIL_ATTEMPTS}
         AND (
@@ -289,7 +334,7 @@ export async function deliverPendingAlertEmails(): Promise<{
         throw new ResendDeliveryError("The persisted recipient or sender is missing.", false);
       }
 
-      const result = await sendAlertEmail({
+      const result = await emailSender({
         from: row.email_sender,
         to: row.email_recipient,
         subject: String(row.title),
@@ -333,7 +378,7 @@ export async function deliverPendingAlertEmails(): Promise<{
             ? new Date(Date.now() + getAlertEmailRetryDelayMs(attempts))
             : new Date(),
           emailLockedAt: null,
-          emailLastError: willRetry || !insideWindow
+          emailLastError: willRetry
             ? message
             : `${message} Delivery will not be retried.`,
         }).where(and(
