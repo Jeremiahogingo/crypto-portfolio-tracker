@@ -83,7 +83,7 @@ The analytics distinguish current unrealized position performance from cash-flow
 - Receive durable, owner-scoped in-app notifications when a threshold is crossed.
 - Optionally deliver alert emails through Resend, with a database outbox, stable event idempotency keys, and bounded retries.
 
-The scheduled worker is protected by `CRON_SECRET`. The Vercel configuration uses a five-minute schedule and therefore requires a plan that supports minute-level cron jobs, or an external scheduler. Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
+The scheduled worker is protected by `CRON_SECRET`. Configure an external scheduler to invoke `GET /api/cron/alerts` every five minutes with the required Bearer token; see the [deployment guide](docs/operations/deployment.md). Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
 
 ### News
 
@@ -193,7 +193,7 @@ The exact page composition and access behaviour are defined by the current sourc
 
 ## HTTP API
 
-The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (GET for Vercel Cron and POST for manual invocation).
+The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (GET for the external scheduler and POST for manual invocation).
 
 Base URL for local development: `http://localhost:3000`.
 
