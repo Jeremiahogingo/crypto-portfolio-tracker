@@ -98,9 +98,12 @@ Both keys are accepted during key rotation.
 
 Create one schedule from the QStash Console or with its schedule
 API. The following PowerShell example uses a stable staging schedule ID and
-reads the QStash API token from a local variable (never commit it):
+reads the QStash API token from a local variable (never commit it). Replace
+the region placeholder with the QStash API hostname shown in your account:
 
 ```powershell
+$destination = [uri]::EscapeDataString($env:QSTASH_ENDPOINT_URL)
+
 $headers = @{
   Authorization = "Bearer $env:QSTASH_TOKEN"
   "Content-Type" = "application/json"
@@ -111,11 +114,12 @@ $headers = @{
 }
 
 Invoke-RestMethod -Method Post `
-  -Uri "https://qstash.upstash.io/v2/schedules/$env:QSTASH_ENDPOINT_URL" `
+  -Uri "https://qstash-<region>.upstash.io/v2/schedules/$destination" `
   -Headers $headers `
   -Body "{}"
 ```
 
+The destination URL is URL-encoded as the schedule API path parameter.
 Keep the same schedule ID when updating this staging schedule. Use a
 different ID for production and do not create it until production is
 intentionally released. Verify the returned destination, method, cron
