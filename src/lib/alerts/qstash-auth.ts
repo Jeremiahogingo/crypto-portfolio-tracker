@@ -91,6 +91,7 @@ export function isValidQStashSignature(
     || claims.sub !== input.url
     || typeof claims.exp !== "number"
     || typeof claims.nbf !== "number"
+    || typeof claims.iat !== "number"
     || typeof claims.body !== "string"
   ) {
     return false;
@@ -100,6 +101,7 @@ export function isValidQStashSignature(
   if (
     claims.exp <= nowSeconds
     || claims.nbf > nowSeconds
+    || claims.iat > nowSeconds + 60
   ) {
     return false;
   }
