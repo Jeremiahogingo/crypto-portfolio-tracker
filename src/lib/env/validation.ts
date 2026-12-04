@@ -246,13 +246,12 @@ export function parseServerEnvironment(
 
   if (
     resendFromEmail &&
-    (resendFromEmail.length > 320 || /[\\r\\n]/.test(resendFromEmail))
+    (resendFromEmail.length > 320 || /[\r\n]/.test(resendFromEmail))
   ) {
     throw new Error(
       "Environment configuration error: RESEND_FROM_EMAIL is invalid."
     );
   }
-
   if (alertsCronSecret && alertsCronSecret.length < 32) {
     throw new Error(
       "Environment configuration error: CRON_SECRET must contain at least 32 characters."

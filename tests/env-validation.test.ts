@@ -260,3 +260,31 @@ test("server environment rejects a short alert cron secret", () => {
     /CRON_SECRET must contain at least 32 characters/
   );
 });
+
+test("server environment accepts a Resend sender with a display name", () => {
+  const sender =
+    "Crypto Portfolio Tracker <onboarding@resend.dev>";
+
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    resendApiKey: "re_test_key",
+    resendFromEmail: sender,
+    nodeEnv: "development",
+  });
+
+  assert.equal(result.resendFromEmail, sender);
+});
+
+test("server environment rejects Resend sender values containing line breaks", () => {
+  assert.throws(
+    () =>
+      parseServerEnvironment({
+        databaseUrl: "postgresql://user:password@db.example.com/postgres",
+        resendApiKey: "re_test_key",
+        resendFromEmail:
+          "alerts@example.com\r\nBcc:attacker@example.com",
+        nodeEnv: "development",
+      }),
+    /RESEND_FROM_EMAIL is invalid/
+  );
+});
