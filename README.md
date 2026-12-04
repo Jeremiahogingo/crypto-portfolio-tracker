@@ -141,9 +141,11 @@ flowchart TD
 ```
 
 The CoinGecko coordinator owns successful-response caching, same-key request
-deduplication, stale-data reuse, and a provider-wide 429 cooldown. The
-coordinator is process-local; it is not a distributed cache or cross-instance
-rate limiter.
+deduplication, stale-data reuse, and a provider-wide 429 cooldown. Fresh cache
+hits are marked `cached`; `live` means a successful upstream HTTP response
+was received for that request. Alert evaluation uses a separate strict mode
+that bypasses cache and fails closed during cooldown. The coordinator is
+process-local; it is not a distributed cache or cross-instance rate limiter.
 
 ### Main code areas
 
@@ -181,6 +183,7 @@ The current production build exposes these application routes:
 | `/news` | Aggregated cryptocurrency news |
 | `/watchlist` | User watchlist |
 | `/alerts` | Alert configuration management |
+| `/notifications` | Owner-scoped in-app notifications |
 | `/settings` | User settings |
 | `/onboarding` | Initial profile setup |
 | `/login` | Authentication entry |
@@ -420,6 +423,13 @@ DATABASE_URL=
 # Optional CoinGecko configuration
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_DEMO_API_KEY=
+
+# Protected alert scheduler; keep server-only
+CRON_SECRET=
+
+# Optional Resend email delivery
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
 ```
 
 Use the values from the intended Supabase project. `DATABASE_URL` and provider credentials are server-only values. Do not prefix them with `NEXT_PUBLIC_`.
