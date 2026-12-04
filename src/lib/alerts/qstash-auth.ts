@@ -92,6 +92,8 @@ export function isValidQStashSignature(
     || typeof claims.exp !== "number"
     || typeof claims.nbf !== "number"
     || typeof claims.iat !== "number"
+    || typeof claims.jti !== "string"
+    || claims.jti.length === 0
     || typeof claims.body !== "string"
   ) {
     return false;
