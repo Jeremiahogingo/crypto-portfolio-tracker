@@ -46,10 +46,13 @@ The suite covers:
 - Drizzle migration journal/snapshot linkage, alert/notification constraints,
   RLS state, named foreign keys, and SELECT-only notification grants.
 
-Alert evaluator and email outbox database integration tests are not yet
-configured as a separate PostgreSQL suite. Before release, run the migration
-and use staging-only tests to verify concurrent alert workers, user isolation,
-outbox claim/retry leases, and database constraints.
+The M3 alert evaluator and email outbox have a dedicated PostgreSQL
+acceptance suite (`npm run test:db:alerts`). It must run against a dedicated
+staging/test database after migration 0007 is applied. The suite verifies
+concurrent alert workers, user isolation, outbox claim/retry leases, and
+notification delivery state constraints. CI requires the three M3 staging
+secrets described below; missing secrets fail the workflow rather than
+silently skipping acceptance coverage.
 
 ## 3. PostgreSQL integration tests
 
