@@ -105,7 +105,7 @@ transactions. It is not equivalent to the explicit delete-holding operation.
 
 ## 7. Scheduled alert evaluation and notification delivery
 
-1. Vercel Cron (or an external scheduler) calls `GET /api/cron/alerts`.
+1. An external scheduler calls `GET /api/cron/alerts` at the configured cadence.
    The route also accepts `POST` for protected manual invocation.
 2. The route checks `Authorization: Bearer <CRON_SECRET>` using a
    constant-time comparison. The secret is server-only.
