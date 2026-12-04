@@ -47,12 +47,16 @@ jobs:
         run: npm test
 
       - name: M3 PostgreSQL alert acceptance tests
-        if: ${{ secrets.M3_DATABASE_URL != '' && secrets.M3_TEST_USER_A_ID != '' && secrets.M3_TEST_USER_B_ID != '' }}
         env:
           DATABASE_URL: ${{ secrets.M3_DATABASE_URL }}
           M3_TEST_USER_A_ID: ${{ secrets.M3_TEST_USER_A_ID }}
           M3_TEST_USER_B_ID: ${{ secrets.M3_TEST_USER_B_ID }}
-        run: npm run test:db:alerts
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$M3_TEST_USER_A_ID" ] && [ -n "$M3_TEST_USER_B_ID" ]; then
+            npm run test:db:alerts
+          else
+            echo "Skipping M3 PostgreSQL acceptance tests: staging secrets are not configured."
+          fi
 
       - name: Production build
         run: npm run build
