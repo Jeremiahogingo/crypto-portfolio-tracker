@@ -24,7 +24,10 @@ environment or secret store.
 | DATABASE_URL | Yes | Server only |
 | COINGECKO_BASE_URL | No | Server only |
 | COINGECKO_DEMO_API_KEY | No | Server only |
-| CRON_SECRET | Yes when using a scheduled alert worker | Server only |
+| CRON_SECRET | Optional; manual GET/POST operations only | Server only |
+| QSTASH_CURRENT_SIGNING_KEY | Yes for QStash scheduling | Server only |
+| QSTASH_NEXT_SIGNING_KEY | Yes for QStash scheduling | Server only |
+| QSTASH_ENDPOINT_URL | Yes for QStash scheduling | Server only |
 | RESEND_API_KEY | No; required for email delivery | Server only |
 | RESEND_FROM_EMAIL | No; required with RESEND_API_KEY | Server only |
 
@@ -73,23 +76,56 @@ Never expose service-role credentials in browser code.
 
 ### Alert scheduler and email delivery
 
-The alert worker is host-independent. Use an external scheduler such as
-[cron-job.org](https://cron-job.org/) to invoke `GET /api/cron/alerts` every
-five minutes. Configure the job with:
+The application host does not need to provide cron execution. Use
+[Upstash QStash](https://upstash.com/docs/qstash/features/schedules) to send
+a signed HTTP `POST` to the deployed endpoint every five minutes. QStash
+supports one-minute schedule resolution and request signing.
 
-- URL: `https://<deployed-host>/api/cron/alerts`
-- Method: `GET`
-- Schedule: every five minutes (`*/5 * * * *`)
-- Custom header: `Authorization: Bearer <CRON_SECRET>`
+For each staging/production deployment, configure these server-only
+environment variables:
 
-cron-job.org supports custom HTTP headers and schedules as frequent as once
-per minute. Its free service does not provide an uptime guarantee, so monitor
-execution history and use a scheduler with an SLA if missed alert evaluations
-would be unacceptable. Do not put the secret in the URL or query string.
+- `QSTASH_CURRENT_SIGNING_KEY`: current signing key from the QStash console.
+- `QSTASH_NEXT_SIGNING_KEY`: next signing key from the QStash console.
+- `QSTASH_ENDPOINT_URL`: exact public URL of this deployment's
+  `/api/cron/alerts` route, for example
+  `https://<staging-host>/api/cron/alerts`.
 
-Generate `CRON_SECRET` as a random server-side secret of at least 32
-characters and configure the exact same value in the application host and
-scheduler. `ALERTS_CRON_SECRET` is retained as a backwards-compatible alias.
+Configure both signing keys together. The endpoint URL must use HTTPS and
+must not contain query parameters. Requests are accepted only when the
+QStash JWT signature, issuer, destination URL, expiry, not-before time,
+delivery identifier, and SHA-256 hash of the raw request body are valid.
+Both keys are accepted during key rotation.
+
+Create one schedule in the QStash console:
+
+- Destination: the exact `QSTASH_ENDPOINT_URL` above.
+- Cron expression: `*/5 * * * *` (five-minute cadence, UTC by default).
+- HTTP method: `POST`.
+- Content type: `application/json`.
+- Body: `{}`.
+- Retries: 3.
+
+Use a stable schedule ID such as `crypto-portfolio-tracker-alerts-staging`
+for staging and a different ID for production. QStash's API supports updating
+a schedule by reusing its schedule ID. Do not configure the production
+schedule until the production deployment is intentionally released.
+
+The QStash API token is needed only by an administrator creating or managing
+the schedule. It is not required by the application worker and must not be
+placed in the application environment. Do not forward the token to the
+destination endpoint. Keep the signing keys in the deployment secret store.
+
+`CRON_SECRET` is optional and retained for manual/operational invocations:
+`GET /api/cron/alerts` and a `POST` without an `Upstash-Signature` header
+require `Authorization: Bearer <CRON_SECRET>`. QStash requests use signed
+POSTs, not the shared manual secret. Do not put secrets in URLs or query
+strings.
+
+The current QStash Free plan lists 1,000 messages per day. A five-minute
+schedule uses 288 scheduled deliveries per day before any retries; each
+retry counts as an additional message. Free-plan limits and absence of an
+uptime SLA should be considered before relying on this for production
+notifications. See [QStash pricing](https://upstash.com/pricing/qstash).
 
 Email delivery uses Resend. Configure `RESEND_API_KEY` and a verified
 `RESEND_FROM_EMAIL` sender. When these are absent, in-app notifications are
@@ -97,10 +133,11 @@ still created, but email delivery is marked unavailable and is not queued for
 later automatic sending. Never commit real values.
 
 The GitHub Actions M3 acceptance step requires repository Actions secrets
-`M3_DATABASE_URL`, `M3_TEST_USER_A_ID`, and `M3_TEST_USER_B_ID`. Point the database URL at a
-dedicated staging/test Supabase database and use two dedicated Auth test-user
-UUIDs. The workflow fails if any of these secrets is missing; do not use
-production customer identities or paste database credentials into CI logs.
+`M3_DATABASE_URL`, `M3_TEST_USER_A_ID`, and `M3_TEST_USER_B_ID`. Point the
+database URL at a dedicated staging/test Supabase database and use two
+dedicated Auth test-user UUIDs. The workflow fails if any secret is missing;
+do not use production customer identities or paste database credentials into
+CI logs.
 
 The worker runs alert evaluation and email delivery as independent stages.
 Alert evaluation requires a successful upstream CoinGecko response and does
