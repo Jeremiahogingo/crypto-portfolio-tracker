@@ -2,10 +2,8 @@
 //
 // Client shell — sidebar, mobile sidebar, navbar, main content.
 //
-// Receives the authenticated user via props from the server layout. Not
-// fetched here on purpose: fetching user data in the shell would require
-// client-side loading states and cause a visible flash of "empty" avatar
-// before the user info arrives.
+// Authenticated identity and notification summary are provided by the
+// server layout. The client shell does not fetch private account data.
 
 "use client";
 
@@ -22,11 +20,13 @@ export interface ShellUser {
 
 interface DashboardShellProps {
   user: ShellUser;
+  unreadCount: number;
   children: React.ReactNode;
 }
 
 export default function DashboardShell({
   user,
+  unreadCount,
   children,
 }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -48,7 +48,11 @@ export default function DashboardShell({
         onClose={() => setMobileOpen(false)}
       />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Navbar user={user} onMenuToggle={() => setMobileOpen(true)} />
+        <Navbar
+          user={user}
+          unreadCount={unreadCount}
+          onMenuToggle={() => setMobileOpen(true)}
+        />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
       </div>
     </div>
