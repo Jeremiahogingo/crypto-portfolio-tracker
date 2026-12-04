@@ -18,6 +18,9 @@ for (const [name, value] of [["M3_TEST_USER_A_ID", userA], ["M3_TEST_USER_B_ID",
   }
 }
 
+const testUserAId = userA as string;
+const testUserBId = userB as string;
+
 const client = postgres(databaseUrl, { max: 8, connect_timeout: 10 });
 const fixture = randomUUID();
 const coinId = `m3-integration-${fixture}`;
@@ -32,7 +35,7 @@ async function createAlert(input: {
     INSERT INTO public.alerts
       (id, user_id, coin_id, symbol, condition, target_price, enabled, is_armed)
     VALUES
-      (${id}, ${input.userId ?? userA}, ${coinId}, 'M3T',
+      (${id}, ${input.userId ?? testUserAId}, ${coinId}, 'M3T',
        ${input.condition ?? "above"}, ${input.targetPrice ?? "100"},
        ${input.enabled ?? true}, true)
   `;
@@ -53,7 +56,7 @@ async function createNotification(input: {
       email_attempts, email_next_attempt_at, email_recipient, email_sender,
       email_locked_at, email_idempotency_key
     ) VALUES (
-      ${id}, ${input.userId ?? userA}, ${input.alertId ?? null}, 1, ${coinId}, 'M3T',
+      ${id}, ${input.userId ?? testUserAId}, ${input.alertId ?? null}, 1, ${coinId}, 'M3T',
       'above', 100, 101, 'M3 integration test', 'Test delivery payload',
       ${input.status ?? "pending"}, ${input.attempts ?? 0},
       ${input.nextAttemptAt ?? new Date(Date.now() - 1_000)},
@@ -77,7 +80,7 @@ async function readNotification(id: string) {
 
 async function main(): Promise<void> {
   const users = await client`
-    SELECT id FROM auth.users WHERE id IN (${userA}::uuid, ${userB}::uuid)
+    SELECT id FROM auth.users WHERE id IN (${testUserAId}::uuid, ${testUserBId}::uuid)
   `;
   assert.equal(users.length, 2, "Both test users must exist in auth.users.");
 
@@ -233,7 +236,7 @@ async function main(): Promise<void> {
     const otherId = await createNotification({ userId: userB, status: "failed" });
     await client.begin(async (tx) => {
       await tx`SET LOCAL ROLE authenticated`;
-      await tx`SELECT set_config('request.jwt.claim.sub', ${userA}, true)`;
+      await tx`SELECT set_config('request.jwt.claim.sub', ${testUserAId}, true)`;
       const visible = await tx`
         SELECT id FROM public.notifications
         WHERE id IN (${ownId}::uuid, ${otherId}::uuid)
@@ -245,7 +248,7 @@ async function main(): Promise<void> {
     try {
       await client.begin(async (tx) => {
         await tx`SET LOCAL ROLE authenticated`;
-        await tx`SELECT set_config('request.jwt.claim.sub', ${userA}, true)`;
+        await tx`SELECT set_config('request.jwt.claim.sub', ${testUserAId}, true)`;
         await tx`UPDATE public.notifications SET email_status = 'sent' WHERE id = ${ownId}`;
       });
     } catch (error) {
