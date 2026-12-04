@@ -83,7 +83,7 @@ The analytics distinguish current unrealized position performance from cash-flow
 - Receive durable, owner-scoped in-app notifications when a threshold is crossed.
 - Optionally deliver alert emails through Resend, with a database outbox, stable event idempotency keys, and bounded retries.
 
-The scheduled worker is protected by `CRON_SECRET`. Configure an external scheduler to invoke `GET /api/cron/alerts` every five minutes with the required Bearer token; see the [deployment guide](docs/operations/deployment.md). Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
+The scheduled worker uses QStash signed `POST` deliveries every five minutes; requests are verified against the raw body, canonical endpoint URL, and rotating signing keys. `CRON_SECRET` is retained for manual operations only. See the [deployment guide](docs/operations/deployment.md). Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
 
 ### News
 
@@ -424,8 +424,13 @@ DATABASE_URL=
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_DEMO_API_KEY=
 
-# Protected alert scheduler; keep server-only
+# Optional manual alert-worker authentication
 CRON_SECRET=
+
+# QStash scheduled POST verification
+QSTASH_CURRENT_SIGNING_KEY=
+QSTASH_NEXT_SIGNING_KEY=
+QSTASH_ENDPOINT_URL=
 
 # Optional Resend email delivery
 RESEND_API_KEY=
