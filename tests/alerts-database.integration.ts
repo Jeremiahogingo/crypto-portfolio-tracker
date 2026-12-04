@@ -84,7 +84,6 @@ async function main(): Promise<void> {
   `;
   assert.equal(users.length, 2, "Both test users must exist in auth.users.");
 
-  const { db } = await import("../src/lib/db");
   const { evaluateEnabledAlerts, deliverPendingAlertEmails } =
     await import("../src/lib/alerts/processor");
   const { ResendDeliveryError } = await import("../src/lib/alerts/email");
