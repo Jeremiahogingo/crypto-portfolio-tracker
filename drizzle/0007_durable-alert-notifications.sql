@@ -4,14 +4,17 @@ ALTER TABLE "alerts"
   ADD COLUMN "last_evaluated_at" timestamptz,
   ADD COLUMN "last_triggered_at" timestamptz,
   ADD COLUMN "trigger_count" integer NOT NULL DEFAULT 0;
+--> statement-breakpoint
 
 ALTER TABLE "alerts"
   ADD CONSTRAINT "alerts_condition_check" CHECK ("condition" IN ('above', 'below')),
   ADD CONSTRAINT "alerts_target_price_check" CHECK ("target_price" > 0),
   ADD CONSTRAINT "alerts_trigger_count_check" CHECK ("trigger_count" >= 0);
+--> statement-breakpoint
 
 CREATE INDEX "alerts_evaluation_rotation_idx"
   ON "alerts" ("enabled", "last_evaluated_at", "created_at");
+--> statement-breakpoint
 
 CREATE TABLE "notifications" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -46,17 +49,31 @@ CREATE TABLE "notifications" (
     CHECK ("email_status" IN ('pending', 'processing', 'sent', 'failed')),
   CONSTRAINT "notifications_email_attempts_check"
     CHECK ("email_attempts" >= 0),
+  CONSTRAINT "notifications_email_idempotency_key_check"
+    CHECK (length("email_idempotency_key") BETWEEN 1 AND 256),
   CONSTRAINT "notifications_alert_sequence_unique"
     UNIQUE ("alert_id", "alert_trigger_sequence"),
   CONSTRAINT "notifications_email_idempotency_key_unique"
     UNIQUE ("email_idempotency_key")
 );
+--> statement-breakpoint
 
 CREATE INDEX "notifications_user_created_idx"
   ON "notifications" ("user_id", "created_at" DESC);
+--> statement-breakpoint
+
 CREATE INDEX "notifications_email_queue_idx"
   ON "notifications" ("email_status", "email_next_attempt_at");
+--> statement-breakpoint
 
 ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+
+REVOKE ALL PRIVILEGES ON TABLE public.notifications FROM anon, authenticated;
+--> statement-breakpoint
+
+GRANT SELECT ON TABLE public.notifications TO authenticated;
+--> statement-breakpoint
+
 CREATE POLICY "notifications_select_own" ON "notifications"
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
