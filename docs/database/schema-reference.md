@@ -22,6 +22,8 @@ erDiagram
   PORTFOLIOS ||--o{ TRANSACTIONS : records
   AUTH_USERS ||--o{ WATCHLIST_ITEMS : saves
   AUTH_USERS ||--o{ ALERTS : configures
+  AUTH_USERS ||--o{ NOTIFICATIONS : receives
+  ALERTS ||--o{ NOTIFICATIONS : triggers
   PORTFOLIOS ||--o{ HOLDINGS : contains
 ```
 
@@ -136,11 +138,45 @@ A user-owned price-alert configuration.
 | `condition` | Threshold direction (`above` or `below`) |
 | `target_price` | Threshold, `NUMERIC(20,8)` |
 | `enabled` | Whether the alert is enabled |
+| `is_armed` | Whether the threshold crossing is eligible to create the next notification |
+| `last_observed_price` | Last accepted upstream price observation |
+| `last_evaluated_at` | Last evaluation attempt; used to rotate bounded worker batches fairly |
+| `last_triggered_at` | Timestamp of the last committed trigger |
+| `trigger_count` | Monotonic sequence used to identify each trigger event |
 | `created_at` | Creation timestamp |
 
-The table documents the stored alert configuration. Any separate polling,
-delivery, email, or push-notification worker must be documented independently
-once it is present and deployed.
+The protected alert worker reads only fresh CoinGecko upstream responses; cache
+hits, stale values, and static fallbacks cannot trigger alerts. Each row is
+locked and its armed state re-evaluated inside a database transaction before
+the alert state and notification outbox record are committed together.
+
+### `notifications`
+
+A user-owned, durable in-app notification and email-outbox record.
+
+| Column | Meaning |
+|---|---|
+| `id` | UUID primary key |
+| `user_id` | Owner; references `auth.users.id` |
+| `alert_id` | Source alert; nullable and set to null if the alert is deleted |
+| `alert_trigger_sequence` | Trigger sequence within the source alert |
+| `coin_id`, `symbol` | Asset identity captured at trigger time |
+| `condition`, `target_price`, `observed_price` | Trigger details captured at evaluation time |
+| `title`, `message` | Immutable notification content |
+| `created_at`, `read_at` | Creation and read timestamps |
+| `email_status` | `pending`, `processing`, `sent`, or `failed` |
+| `email_attempts`, `email_next_attempt_at`, `email_locked_at` | Queue retry and worker lease state |
+| `email_recipient`, `email_sender` | Recipient and sender snapshots to keep retry payloads stable |
+| `email_first_attempt_at` | Start of the Resend idempotency window |
+| `resend_email_id` | Provider response ID after successful acceptance |
+| `email_idempotency_key` | Stable unique key for this alert trigger event |
+| `email_last_error` | Sanitized operational failure information |
+
+The alert trigger state and notification row are committed atomically. The
+authenticated database role has SELECT-only access to notifications. The
+application uses owner-scoped Server Actions for read-state mutations through
+the trusted server-side database connection; clients cannot directly insert
+or modify email delivery state.
 
 ## 4. Relationships and delete behaviour
 
@@ -170,7 +206,7 @@ Do not replace financial `NUMERIC` columns with floating-point types. See
 
 ## 6. Ownership and row-level security
 
-RLS is enabled on the six application tables. Policies scope profiles by
+RLS is enabled on the seven application tables. Policies scope profiles by
 `auth.uid() = id` and other user-owned records by `auth.uid() = user_id`, with
 appropriate `USING` and/or `WITH CHECK` clauses for the operation.
 
