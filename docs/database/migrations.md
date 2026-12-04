@@ -25,9 +25,13 @@ The local project history has been verified through `0006`:
 | `0004_unique-holdings-and-watchlist` | Unique position and watchlist constraints |
 | `0005_transaction-adjustment-events` | Ledger sequence, replay index, event-type and value constraints |
 | `0006_transaction-total-precision` | Widen `transactions.total_value` to `NUMERIC(48,16)` |
+| `0007_durable-alert-notifications` | Alert trigger state, fair evaluation index, durable notifications, email outbox, owner RLS and read-only client grants |
 
-The database used during the current implementation was verified through
-migration ID 7, corresponding to tags 0005 and 0006.
+The committed M3 branch now contains the `0007_durable-alert-notifications`
+migration, journal entry, and matching snapshot. This migration has not been
+applied or verified against your staging/production database in this workflow.
+The last previously reported database state was through the 0006 schema; verify
+the actual `drizzle.__drizzle_migrations` table before applying 0007.
 
 ## 3. Generate a migration
 
