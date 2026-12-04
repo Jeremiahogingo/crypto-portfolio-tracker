@@ -288,3 +288,43 @@ test("server environment rejects Resend sender values containing line breaks", (
     /RESEND_FROM_EMAIL is invalid/
   );
 });
+
+
+test("server environment accepts QStash signing keys with the canonical endpoint", () => {
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    qstashCurrentSigningKey: "current-qstash-signing-key",
+    qstashNextSigningKey: "next-qstash-signing-key",
+    qstashEndpointUrl: "https://staging.example.com/api/cron/alerts",
+    nodeEnv: "production",
+  });
+
+  assert.equal(result.qstashCurrentSigningKey, "current-qstash-signing-key");
+  assert.equal(result.qstashNextSigningKey, "next-qstash-signing-key");
+  assert.equal(result.qstashEndpointUrl, "https://staging.example.com/api/cron/alerts");
+});
+
+test("server environment requires the canonical endpoint when QStash keys are configured", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      qstashCurrentSigningKey: "current-qstash-signing-key",
+      qstashNextSigningKey: "next-qstash-signing-key",
+      nodeEnv: "production",
+    }),
+    /QSTASH_ENDPOINT_URL is required/
+  );
+});
+
+test("server environment rejects an incorrect QStash endpoint path", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      qstashCurrentSigningKey: "current-qstash-signing-key",
+      qstashNextSigningKey: "next-qstash-signing-key",
+      qstashEndpointUrl: "https://staging.example.com/api/cron/other",
+      nodeEnv: "production",
+    }),
+    /must target \/api\/cron\/alerts/
+  );
+});
