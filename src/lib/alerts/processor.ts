@@ -35,6 +35,11 @@ export interface EvaluateEnabledAlertsOptions {
   alertIds?: readonly string[];
   /** Injectable upstream client for deterministic integration tests. */
   marketFetcher?: typeof getMarkets;
+  /** Test-only configuration seam; production uses validated server env. */
+  emailConfiguration?: {
+    apiKeyConfigured: boolean;
+    fromEmail: string | null;
+  };
 }
 
 export interface DeliverPendingAlertEmailsOptions {
@@ -170,8 +175,12 @@ export async function evaluateEnabledAlerts(
         SELECT email FROM auth.users WHERE id = ${userId} LIMIT 1
       `);
       const recipient = (accountRows as unknown as Array<{ email: string | null }>)[0]?.email ?? null;
-      const sender = serverEnv.resendFromEmail ?? null;
-      const emailReady = Boolean(serverEnv.resendApiKey && sender && recipient);
+      const sender = options.emailConfiguration?.fromEmail
+        ?? serverEnv.resendFromEmail
+        ?? null;
+      const apiKeyConfigured = options.emailConfiguration?.apiKeyConfigured
+        ?? Boolean(serverEnv.resendApiKey);
+      const emailReady = Boolean(apiKeyConfigured && sender && recipient);
 
       // Update crossing state and create the in-app notification/outbox row
       // in the same transaction. A failed insert rolls back the disarm.
@@ -199,7 +208,7 @@ export async function evaluateEnabledAlerts(
         emailSender: sender,
         emailLastError: emailReady
           ? null
-          : !serverEnv.resendApiKey || !sender
+          : !apiKeyConfigured || !sender
             ? "Resend is not configured when this alert triggered."
             : "The account has no email address when this alert triggered.",
         emailIdempotencyKey: createAlertEmailIdempotencyKey(alert.id, sequence),
