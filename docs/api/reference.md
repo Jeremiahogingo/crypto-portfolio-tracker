@@ -238,12 +238,11 @@ into this public HTTP route table.
 
 ### 5.1 Protected scheduled alert worker
 
-`GET /api/cron/alerts` is the scheduled worker entry point invoked by an
-external scheduler (configured at a five-minute cadence). It evaluates up
-to 200 enabled alerts from a strict upstream-only CoinGecko request, creates
-in-app notifications transactionally, and then drains up to 20 pending
-Resend email outbox records. `POST` is also supported for an authenticated
-manual invocation.
+`POST /api/cron/alerts` is the QStash scheduled worker entry point,
+invoked at a five-minute cadence. It evaluates up to 100 enabled alerts from
+a strict upstream-only CoinGecko request, creates in-app notifications
+transactionally, and then drains up to 20 pending Resend email outbox records.
+`GET` is reserved for authenticated manual invocation.
 
 Scheduled requests use `POST` and QStash's `Upstash-Signature`
 JWT. The handler validates the signature and both rotating signing keys,
