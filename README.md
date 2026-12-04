@@ -246,12 +246,11 @@ Market endpoints use a normalized response envelope similar to:
 
 For the CoinGecko-backed routes, `meta.source` has three possible values:
 
-- `live`: a successful provider response returned within that endpoint's
-  freshness window. This may be a fresh in-memory response; it does not mean
-  a new upstream request was made for every browser request.
-- `cached`: a previously successful provider response reused after an
-  upstream failure or while the shared provider cooldown is active.
-  `fetchedAt` retains the original successful upstream retrieval time.
+- `live`: a successful upstream HTTP response fetched for this request.
+- `cached`: a previously successful response reused from the process cache,
+  either within the endpoint freshness window or after an upstream failure or
+  while the shared provider cooldown is active. `fetchedAt` retains the
+  original successful upstream retrieval time.
 - `fallback`: static sample data is returned because no acceptable successful
   response is available. Its `fetchedAt` is the fallback response generation
   time.
@@ -354,13 +353,14 @@ The application uses Supabase PostgreSQL with Drizzle ORM. The main application 
 | `holdings` | Current position projections |
 | `transactions` | BUY, SELL, and ADJUSTMENT ledger events |
 | `watchlist_items` | User-owned asset watchlist entries |
-| `alerts` | User-owned price-alert configurations |
+| `alerts` | User-owned price-alert configurations and trigger state |
+| `notifications` | User-owned in-app notifications and durable email outbox |
 
 Ownership is represented using the authenticated user ID and portfolio relationships. The schema also contains indexes, foreign keys, unique constraints, and Row-Level Security policies. The exact definitions are maintained in `src/db/schema.ts` and the versioned SQL files under `drizzle/`.
 
 **Important database boundary:** the server-side Drizzle connection uses a privileged database role that can bypass RLS. Therefore RLS is not the only authorization layer for application queries. Every user-facing privileged Drizzle query must explicitly scope records to the verified session's user ID.
 
-The database migration history currently includes `0005_transaction-adjustment-events` and `0006_transaction-total-precision` for the deterministic event sequence, transaction constraints, and scale-16 transaction totals.
+The database migration history includes `0005_transaction-adjustment-events` and `0006_transaction-total-precision`. M3 adds `0007_durable-alert-notifications` for alert evaluation state, durable notifications, the email outbox, and notification access controls. Migration `0007` is committed but must be applied to the target staging/production database before deploying the alert worker.
 
 Detailed references:
 
@@ -453,7 +453,7 @@ Open `http://localhost:3000` in a browser. Complete signup and onboarding to cre
 | `npm run start` | Start the production server after a successful build |
 | `npm run lint` | Run the configured ESLint command |
 | `npx tsc --noEmit` | Run TypeScript type checking |
-| `npm test` | Run ledger unit and analytics regression tests |
+| `npm test` | Run ledger, analytics, market-data, alert, environment, and migration-metadata regression tests |
 | `npm run test:db` | Run PostgreSQL-backed ledger integration tests |
 | `npm audit --omit=dev` | Audit production dependencies |
 
