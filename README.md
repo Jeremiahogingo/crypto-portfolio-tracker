@@ -124,6 +124,7 @@ flowchart TD
     Next --> UI[Pages and React Components]
     Next --> Actions[Authenticated Server Actions]
     Next --> Routes[Public Market Route Handlers]
+    Next --> Cron[Protected Alert Cron Route]
     Actions --> Auth[Supabase session verification]
     Auth --> Domain[Portfolio and domain services]
     Domain --> Ledger[Decimal ledger and analytics]
@@ -189,7 +190,7 @@ The exact page composition and access behaviour are defined by the current sourc
 
 ## HTTP API
 
-The currently documented HTTP API is GET-only and provides public market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions.
+The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (GET for Vercel Cron and POST for manual invocation).
 
 Base URL for local development: `http://localhost:3000`.
 
