@@ -458,7 +458,7 @@ export const alerts = pgTable(
       using: sql`auth.uid() = user_id`,
     }),
   ]
-);
+).enableRLS();
 
 
 
