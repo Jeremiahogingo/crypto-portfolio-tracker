@@ -6,6 +6,44 @@ import { deliverPendingAlertEmails, evaluateEnabledAlerts } from "@/lib/alerts/p
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+function getErrorDiagnostics(error: unknown) {
+  const errorType =
+    error instanceof Error ? error.name : "UnknownError";
+
+  let current: unknown =
+    error instanceof Error
+      ? (error as Error & { cause?: unknown }).cause
+      : undefined;
+
+  let causeDetails: Record<string, unknown> | undefined;
+
+  // Follow nested causes without logging SQL queries or bound parameters.
+  for (let depth = 0; depth < 4; depth++) {
+    if (!current || typeof current !== "object") {
+      break;
+    }
+
+    const candidate = current as Record<string, unknown>;
+    causeDetails = candidate;
+    current = candidate.cause;
+  }
+
+  return {
+    errorType,
+    cause: causeDetails
+      ? {
+          name: causeDetails.name,
+          message: causeDetails.message,
+          code: causeDetails.code,
+          schema: causeDetails.schema,
+          table: causeDetails.table,
+          column: causeDetails.column,
+          constraint: causeDetails.constraint,
+        }
+      : undefined,
+  };
+}
+
 async function runAlertWorker(request: NextRequest): Promise<NextResponse> {
   if (!isValidCronAuthorization(
     request.headers.get("authorization"),
@@ -25,9 +63,10 @@ async function runAlertWorker(request: NextRequest): Promise<NextResponse> {
     evaluation = await evaluateEnabledAlerts();
   } catch (error) {
     evaluationFailed = true;
-    console.error("[cron/alerts] evaluation failed", {
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+    console.error(
+      "[cron/alerts] evaluation failed",
+      getErrorDiagnostics(error)
+    );
   }
 
   let delivery: unknown;
@@ -36,9 +75,10 @@ async function runAlertWorker(request: NextRequest): Promise<NextResponse> {
     delivery = await deliverPendingAlertEmails();
   } catch (error) {
     deliveryFailed = true;
-    console.error("[cron/alerts] email delivery failed", {
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
+    console.error(
+      "[cron/alerts] email delivery failed",
+      getErrorDiagnostics(error)
+    );
   }
 
   if (evaluationFailed || deliveryFailed) {
