@@ -24,6 +24,9 @@ environment or secret store.
 | DATABASE_URL | Yes | Server only |
 | COINGECKO_BASE_URL | No | Server only |
 | COINGECKO_DEMO_API_KEY | No | Server only |
+| CRON_SECRET | Yes when using Vercel Cron | Server only |
+| RESEND_API_KEY | No; required for email delivery | Server only |
+| RESEND_FROM_EMAIL | No; required with RESEND_API_KEY | Server only |
 
 ### Supabase configuration
 
@@ -67,6 +70,29 @@ Do not configure or introduce a service-role key unless a reviewed
 administrative feature genuinely requires it.
 
 Never expose service-role credentials in browser code.
+
+### Alert scheduler and email delivery
+
+The Vercel deployment uses `vercel.json` to invoke
+`GET /api/cron/alerts` every five minutes. Vercel Hobby cron jobs are limited
+to daily schedules; use a plan that supports minute-level schedules or an
+external scheduler for the configured five-minute cadence. An external
+scheduler can call the same endpoint.
+
+Configure `CRON_SECRET` as a random server-side secret of at least 32
+characters. Vercel sends it as `Authorization: Bearer <CRON_SECRET>`.
+Non-Vercel schedulers must send the same header. `ALERTS_CRON_SECRET` is
+retained as a backwards-compatible alias.
+
+Email delivery uses Resend. Configure `RESEND_API_KEY` and a verified
+`RESEND_FROM_EMAIL` sender. When these are absent, in-app notifications are
+still created, but email delivery is marked unavailable and is not queued for
+later automatic sending. Never commit real values.
+
+The worker runs alert evaluation and email delivery as independent stages.
+Alert evaluation requires a successful upstream CoinGecko response and does
+not use fresh-cache, stale-cache, or fallback quotes. The database migration
+must be applied before deploying this worker version.
 
 ### Environment files
 
@@ -159,7 +185,11 @@ platform.
 - [ ] Production build succeeds.
 - [ ] Login, logout and protected-route behaviour work.
 - [ ] User data remains owner-scoped.
-- [ ] Market APIs return expected live/fallback metadata.
+- [ ] Market APIs return expected live/cached/fallback metadata.
+- [ ] Alert scheduler authenticates with CRON_SECRET and is invoked at the intended cadence.
+- [ ] Alert evaluation fails closed during CoinGecko cooldown/outage and never triggers from cache/fallback quotes.
+- [ ] In-app notification reads and owner-scoped mutations work.
+- [ ] Resend sender is verified and a test email reaches the intended recipient.
 - [ ] Portfolio and ledger reads work.
 - [ ] No test data remains in production.
 - [ ] HTTP security headers are present.
