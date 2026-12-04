@@ -267,7 +267,7 @@ export class UpstreamRequestCoordinator {
 
     // Strict requests must never join a normal request: that request may
     // legitimately return a cached response after an upstream failure.
-    const inFlightKey = options.requireUpstream ? `${key}:require-upstream` : key;
+    const inFlightKey = `${options.requireUpstream ? "strict" : "normal"}:${key}`;
 
     // Share an already-running request of the same freshness class.
     const pending = this.inFlight.get(inFlightKey);
