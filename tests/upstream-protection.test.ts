@@ -111,7 +111,7 @@ test("reuses fresh successful responses without another upstream call", async ()
 
   assert.equal(calls, 1);
   assert.equal(first.source, "live");
-  assert.equal(second.source, "live");
+  assert.equal(second.source, "cached");
 
   assert.deepEqual(
     second.data,
@@ -339,4 +339,29 @@ test("serves stale successful data after a non-rate-limit upstream failure", asy
   assert.equal(result.source, "cached");
   assert.deepEqual(result.data, initial.data);
   assert.equal(result.fetchedAt, initial.fetchedAt);
+});
+
+test("strict requests do not join a normal cached fallback request", async () => {
+  let now = 8_000_000;
+  const coordinator = new UpstreamRequestCoordinator({ now: () => now });
+  await coordinator.request("shared-key", 0, 60_000, async () => "cached-value");
+  now += 1;
+
+  const gate = createDeferred<string>();
+  const normal = coordinator.request("shared-key", 0, 60_000, async () => gate.promise);
+  const strict = coordinator.request(
+    "shared-key",
+    0,
+    60_000,
+    async () => "fresh-upstream-value",
+    { requireUpstream: true }
+  );
+
+  gate.reject(new Error("normal upstream failed"));
+  const normalResult = await normal;
+  const strictResult = await strict;
+
+  assert.equal(normalResult.source, "cached");
+  assert.equal(strictResult.source, "live");
+  assert.equal(strictResult.data, "fresh-upstream-value");
 });

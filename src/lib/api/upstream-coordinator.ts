@@ -261,12 +261,16 @@ export class UpstreamRequestCoordinator {
       );
 
       if (age <= freshForMs) {
-        return this.toResponse<T>(existingEntry, "live");
+        return this.toResponse<T>(existingEntry, "cached");
       }
     }
 
-    // Share an already-running request for the same key.
-    const pending = this.inFlight.get(key);
+    // Strict requests must never join a normal request: that request may
+    // legitimately return a cached response after an upstream failure.
+    const inFlightKey = options.requireUpstream ? `${key}:require-upstream` : key;
+
+    // Share an already-running request of the same freshness class.
+    const pending = this.inFlight.get(inFlightKey);
 
     if (pending) {
       return pending as Promise<CoordinatedResponse<T>>;
@@ -344,14 +348,14 @@ export class UpstreamRequestCoordinator {
     const trackedOperation =
       operation as Promise<CoordinatedResponse<unknown>>;
 
-    this.inFlight.set(key, trackedOperation);
+    this.inFlight.set(inFlightKey, trackedOperation);
 
     try {
       return await operation;
     } finally {
       // Do not accidentally remove a newer operation.
-      if (this.inFlight.get(key) === trackedOperation) {
-        this.inFlight.delete(key);
+      if (this.inFlight.get(inFlightKey) === trackedOperation) {
+        this.inFlight.delete(inFlightKey);
       }
     }
   }
