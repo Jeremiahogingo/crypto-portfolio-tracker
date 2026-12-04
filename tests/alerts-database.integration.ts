@@ -257,12 +257,10 @@ async function main(): Promise<void> {
 
     console.log("\nM3 DATABASE ACCEPTANCE TESTS PASSED.");
   } finally {
-    if (notificationIds.length) {
-      await client`DELETE FROM public.notifications WHERE id = ANY(${notificationIds}::uuid[])`;
-    }
-    if (alertIds.length) {
-      await client`DELETE FROM public.alerts WHERE id = ANY(${alertIds}::uuid[])`;
-    }
+    // Clean by this run's unique coin ID, including a notification inserted by
+    // the processor immediately before an assertion failed.
+    await client`DELETE FROM public.notifications WHERE coin_id = ${coinId}`;
+    await client`DELETE FROM public.alerts WHERE coin_id = ${coinId}`;
     await client.end();
     const { db } = await import("../src/lib/db");
     await db.$client.end({ timeout: 5 });
