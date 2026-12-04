@@ -3,21 +3,18 @@
 // Alert mutations — create, toggle enabled, delete.
 //
 // ─── Condition values ────────────────────────────────────────────────────
-// The DB column is plain text with no CHECK constraint. We constrain at the
-// application layer (Zod enum). If we later add "crosses above on a rolling
-// window" or other conditions, this is where the boundary tightens.
+// The database enforces the same above/below invariant with a CHECK
+// constraint; Zod provides an early, user-friendly validation boundary.
 //
 // ─── Duplicates ──────────────────────────────────────────────────────────
 // The same (coin, condition, target) can exist multiple times. Users may
 // want to be reminded twice — once at the level, once at a bounce. No
 // dedupe logic.
 //
-// ─── No "triggered" state ────────────────────────────────────────────────
-// We deliberately don't have a `triggered_at` column yet. When a target is
-// hit, the client renders a "Target hit" badge based on current market
-// price. Actual notification dispatch (email, push) is Phase 4. Adding
-// state now would require a background job to maintain it; deferring keeps
-// the data model minimal.
+// ─── Trigger lifecycle ───────────────────────────────────────────────────
+// Server-side evaluation and notification delivery are implemented by the
+// protected alert processor. This module remains limited to authenticated
+// user-owned alert configuration mutations.
 
 "use server";
 
