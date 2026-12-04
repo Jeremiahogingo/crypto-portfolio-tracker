@@ -89,7 +89,7 @@ async function runAlertWorker(): Promise<NextResponse> {
   });
 }
 
-// Vercel Cron invokes configured jobs with GET requests.
+// GET is reserved for protected manual/operational invocations.
 export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!isValidCronAuthorization(
     request.headers.get("authorization"),
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     authenticated = isValidQStashSignature({
       signature,
       body,
-      url: request.url,
+      url: serverEnv.qstashEndpointUrl ?? request.url,
       currentSigningKey: serverEnv.qstashCurrentSigningKey,
       nextSigningKey: serverEnv.qstashNextSigningKey,
     });
