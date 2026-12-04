@@ -103,14 +103,11 @@ test("rejects a signature that is not yet valid", () => {
   assert.equal(verify(signature, { nowMs: nowSeconds * 1_000 }), false);
 });
 
-test("rejects a token issued too far in the future", () => {
-  const nowSeconds = 1_800_000_000;
+test("does not require optional iat and jti claims beyond QStash receiver checks", () => {
   const signature = createSignature({
-    nowSeconds,
-    claims: { iat: nowSeconds + 61 },
+    claims: { iat: undefined, jti: undefined },
   });
-
-  assert.equal(verify(signature, { nowMs: nowSeconds * 1_000 }), false);
+  assert.equal(verify(signature), true);
 });
 
 test("rejects a QStash token without a delivery identifier", () => {
