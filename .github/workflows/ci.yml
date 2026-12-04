@@ -52,11 +52,11 @@ jobs:
           M3_TEST_USER_A_ID: ${{ secrets.M3_TEST_USER_A_ID }}
           M3_TEST_USER_B_ID: ${{ secrets.M3_TEST_USER_B_ID }}
         run: |
-          if [ -n "$DATABASE_URL" ] && [ -n "$M3_TEST_USER_A_ID" ] && [ -n "$M3_TEST_USER_B_ID" ]; then
-            npm run test:db:alerts
-          else
-            echo "Skipping M3 PostgreSQL acceptance tests: staging secrets are not configured."
+          if [ -z "$DATABASE_URL" ] || [ -z "$M3_TEST_USER_A_ID" ] || [ -z "$M3_TEST_USER_B_ID" ]; then
+            echo "::error::Configure M3_DATABASE_URL, M3_TEST_USER_A_ID, and M3_TEST_USER_B_ID as GitHub Actions secrets."
+            exit 1
           fi
+          npm run test:db:alerts
 
       - name: Production build
         run: npm run build
