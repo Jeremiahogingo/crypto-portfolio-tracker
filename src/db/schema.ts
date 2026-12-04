@@ -414,6 +414,11 @@ export const alerts = pgTable(
   (table) => [
     index("alerts_user_id_idx").on(table.userId),
     index("alerts_enabled_idx").on(table.enabled),
+    index("alerts_evaluation_rotation_idx").on(
+      table.enabled,
+      table.lastEvaluatedAt,
+      table.createdAt
+    ),
 
     check(
       "alerts_condition_check",
