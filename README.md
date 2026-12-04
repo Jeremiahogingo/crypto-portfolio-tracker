@@ -75,12 +75,15 @@ The system emphasizes:
 
 The analytics distinguish current unrealized position performance from cash-flow activity. The transaction ledger alone is not a historical portfolio-valuation snapshot system.
 
-### Watchlist and alerts
+### Watchlist, alerts, and notifications
 
 - Maintain a user-owned watchlist of tracked assets.
-- Create and manage stored price-alert configurations.
+- Create, enable, disable, and delete user-owned price alerts.
+- Evaluate alerts only against successful upstream CoinGecko responses; cached and fallback quotes cannot trigger notifications.
+- Receive durable, owner-scoped in-app notifications when a threshold is crossed.
+- Optionally deliver alert emails through Resend, with a database outbox, stable event idempotency keys, and bounded retries.
 
-An alert configuration being stored does not, by itself, imply that a continuously running scheduler, email sender, or push-notification worker is deployed. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
+The scheduled worker is protected by `CRON_SECRET`. The Vercel configuration uses a five-minute schedule and therefore requires a plan that supports minute-level cron jobs, or an external scheduler. Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
 
 ### News
 
@@ -521,10 +524,10 @@ The following boundaries should be understood when interpreting application outp
 - The current transaction ledger supports weighted-average cost, not tax-lot accounting such as FIFO or specific identification.
 - Transaction records alone do not provide historical daily portfolio valuations. That requires stored position and/or price snapshots.
 - The project is not a wallet, exchange, broker, or trade-execution platform.
-- Stored alert configurations do not imply that a continuously running evaluation or notification-delivery worker is deployed.
+- The scheduled worker and email sender require deployment configuration, a compatible cron schedule, an applied database migration, and server-side secrets.
 - Multiple portfolio records are represented in the schema, but confirm current UI/action selection behaviour before assuming a full multi-portfolio switching workflow.
 
-Potential future directions include historical portfolio snapshots, CSV import/export, exchange read-only synchronization, tax-lot reporting, and scheduled notification delivery. These should be treated as future work until implemented, tested, and documented.
+Potential future directions include historical portfolio snapshots, CSV import/export, exchange read-only synchronization, tax-lot reporting, and push notifications. These should be treated as future work until implemented, tested, and documented.
 
 ## Documentation
 
