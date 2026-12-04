@@ -255,7 +255,7 @@ export function parseServerEnvironment(
 
   if (alertsCronSecret && alertsCronSecret.length < 32) {
     throw new Error(
-      "Environment configuration error: ALERTS_CRON_SECRET must contain at least 32 characters."
+      "Environment configuration error: CRON_SECRET must contain at least 32 characters."
     );
   }
 
