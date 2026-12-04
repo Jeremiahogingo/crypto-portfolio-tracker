@@ -238,12 +238,12 @@ into this public HTTP route table.
 
 ### 5.1 Protected scheduled alert worker
 
-`GET /api/cron/alerts` is the scheduled worker entry point used by the
-Vercel Cron configuration in `vercel.json`. It evaluates up to 200 enabled
-alerts from a strict upstream-only CoinGecko request, creates in-app
-notifications transactionally, and then drains up to 50 pending Resend email
-outbox records. `POST` is also supported for an authenticated manual
-invocation.
+`GET /api/cron/alerts` is the scheduled worker entry point invoked by an
+external scheduler (configured at a five-minute cadence). It evaluates up
+to 200 enabled alerts from a strict upstream-only CoinGecko request, creates
+in-app notifications transactionally, and then drains up to 50 pending
+Resend email outbox records. `POST` is also supported for an authenticated
+manual invocation.
 
 Both methods require `Authorization: Bearer <CRON_SECRET>`. The secret is
 server-only, must contain at least 32 characters, and is compared using a
