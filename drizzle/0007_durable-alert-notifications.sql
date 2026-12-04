@@ -18,8 +18,8 @@ CREATE INDEX "alerts_evaluation_rotation_idx"
 
 CREATE TABLE "notifications" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  "user_id" uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  "alert_id" uuid REFERENCES "alerts"("id") ON DELETE SET NULL,
+  "user_id" uuid NOT NULL,
+  "alert_id" uuid,
   "alert_trigger_sequence" integer NOT NULL,
   "coin_id" text NOT NULL,
   "symbol" text NOT NULL,
@@ -41,6 +41,12 @@ CREATE TABLE "notifications" (
   "resend_email_id" text,
   "email_idempotency_key" text NOT NULL,
   "email_last_error" text,
+  CONSTRAINT "notifications_user_id_users_id_fk"
+    FOREIGN KEY ("user_id") REFERENCES auth.users("id")
+    ON DELETE CASCADE ON UPDATE NO ACTION,
+  CONSTRAINT "notifications_alert_id_alerts_id_fk"
+    FOREIGN KEY ("alert_id") REFERENCES public."alerts"("id")
+    ON DELETE SET NULL ON UPDATE NO ACTION,
   CONSTRAINT "notifications_alert_sequence_check"
     CHECK ("alert_trigger_sequence" > 0),
   CONSTRAINT "notifications_condition_check"
