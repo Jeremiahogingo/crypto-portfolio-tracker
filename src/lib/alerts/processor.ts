@@ -21,7 +21,8 @@ import {
 import { ResendDeliveryError, sendAlertEmail } from "@/lib/alerts/email";
 
 const MAX_ALERTS_PER_RUN = 200;
-const MAX_EMAILS_PER_RUN = 50;
+const MAX_EMAILS_PER_RUN = 20;
+const EMAIL_DELIVERY_CONCURRENCY = 5;
 const EMAIL_LOCK_LEASE_MS = 5 * 60 * 1_000;
 
 type EvaluationOutcome = "triggered" | "evaluated" | "skipped" | "missing";
@@ -200,8 +201,10 @@ export async function deliverPendingAlertEmails(): Promise<{
   const now = new Date();
   const retryCutoff = new Date(now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS);
 
-  // Finalize retries that have exhausted their attempt budget, including a
-  // worker that crashed after claiming the last permitted attempt.
+  const staleLeaseCutoff = new Date(now.getTime() - EMAIL_LOCK_LEASE_MS);
+
+  // Finalize expired/exhausted jobs only after the previous worker lease has
+  // expired. An active worker must be allowed to finish its current request.
   const finalized = await db.execute(sql`
     UPDATE notifications
     SET email_status = 'failed',
@@ -214,18 +217,16 @@ export async function deliverPendingAlertEmails(): Promise<{
         END
     WHERE email_status IN ('pending', 'processing')
       AND (
+        email_status = 'pending'
+        OR email_locked_at IS NULL
+        OR email_locked_at < ${staleLeaseCutoff}
+      )
+      AND (
         (
           email_first_attempt_at IS NOT NULL
           AND email_first_attempt_at < ${retryCutoff}
         )
-        OR (
-          email_attempts >= ${MAX_ALERT_EMAIL_ATTEMPTS}
-          AND (
-            email_status = 'pending'
-            OR email_locked_at IS NULL
-            OR email_locked_at < ${new Date(now.getTime() - EMAIL_LOCK_LEASE_MS)}
-          )
-        )
+        OR email_attempts >= ${MAX_ALERT_EMAIL_ATTEMPTS}
       )
     RETURNING id
   `);
@@ -259,8 +260,9 @@ export async function deliverPendingAlertEmails(): Promise<{
   let sent = 0;
   let retried = 0;
   let failed = (finalized as unknown as Array<{ id: string }>).length;
+  let skipped = 0;
 
-  for (const row of rows) {
+  async function deliverRow(row: Record<string, unknown>): Promise<"sent" | "retried" | "failed" | "skipped"> {
     const id = String(row.id);
     const attempts = Number(row.email_attempts);
 
@@ -289,7 +291,7 @@ export async function deliverPendingAlertEmails(): Promise<{
         eq(notifications.emailAttempts, attempts),
       )).returning({ id: notifications.id });
 
-      if (updated.length) sent++;
+      return updated.length ? "sent" : "skipped";
     } catch (error) {
       const retryable = error instanceof ResendDeliveryError
         ? error.retryable
@@ -302,32 +304,51 @@ export async function deliverPendingAlertEmails(): Promise<{
           : null;
       const insideWindow = isInsideResendIdempotencyWindow(firstAttempt, new Date());
       const willRetry = retryable && !exhausted && insideWindow;
-
       const message = error instanceof Error
         ? error.message.slice(0, 500)
         : "Unknown email delivery error";
 
-      const updated = await db.update(notifications).set({
-        emailStatus: willRetry ? "pending" : "failed",
-        emailNextAttemptAt: willRetry
-          ? new Date(Date.now() + getAlertEmailRetryDelayMs(attempts))
-          : now,
-        emailLockedAt: null,
-        emailLastError: willRetry || !insideWindow
-          ? message
-          : `${message} Delivery will not be retried.`,
-      }).where(and(
-        eq(notifications.id, id),
-        eq(notifications.emailStatus, "processing"),
-        eq(notifications.emailAttempts, attempts),
-      )).returning({ id: notifications.id });
+      try {
+        const updated = await db.update(notifications).set({
+          emailStatus: willRetry ? "pending" : "failed",
+          emailNextAttemptAt: willRetry
+            ? new Date(Date.now() + getAlertEmailRetryDelayMs(attempts))
+            : new Date(),
+          emailLockedAt: null,
+          emailLastError: willRetry || !insideWindow
+            ? message
+            : `${message} Delivery will not be retried.`,
+        }).where(and(
+          eq(notifications.id, id),
+          eq(notifications.emailStatus, "processing"),
+          eq(notifications.emailAttempts, attempts),
+        )).returning({ id: notifications.id });
 
-      if (updated.length) {
-        if (willRetry) retried++;
-        else failed++;
+        if (!updated.length) return "skipped";
+        return willRetry ? "retried" : "failed";
+      } catch (persistError) {
+        console.error("[alerts/email] failed to persist delivery outcome", {
+          notificationId: id,
+          message: persistError instanceof Error ? persistError.message : "Unknown database error",
+        });
+        return "failed";
       }
     }
   }
 
-  return { sent, retried, failed, skipped: 0 };
+  // Bounded parallelism keeps a 20-email batch under the route's execution
+  // budget even when provider requests approach their 10-second timeout.
+  for (let offset = 0; offset < rows.length; offset += EMAIL_DELIVERY_CONCURRENCY) {
+    const batch = rows.slice(offset, offset + EMAIL_DELIVERY_CONCURRENCY);
+    const outcomes = await Promise.all(batch.map((row) => deliverRow(row)));
+
+    for (const outcome of outcomes) {
+      if (outcome === "sent") sent++;
+      else if (outcome === "retried") retried++;
+      else if (outcome === "failed") failed++;
+      else skipped++;
+    }
+  }
+
+  return { sent, retried, failed, skipped };
 }
