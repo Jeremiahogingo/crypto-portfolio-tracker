@@ -20,6 +20,12 @@ in the current package scripts. Add and document them when introduced.
 npm test
 ```
 
+Alert-specific regression tests live in `tests/alerts-evaluation.test.ts`
+and `tests/alerts-migrations.test.ts`. They are included in `npm test`.
+These tests validate pure policy and migration metadata; they do not replace
+database-backed concurrency, cross-user authorization, or live provider
+integration tests.
+
 The suite covers:
 
 - BUY accumulation and weighted-average cost.
@@ -31,6 +37,19 @@ The suite covers:
 - Sixteen-place transaction-total precision.
 - Net invested, investment timeline, and monthly trading activity excluding
   adjustments.
+- Above/below alert threshold crossing, disarming, and re-arming boundaries.
+- Rejection of cached/fallback provenance and invalid alert prices.
+- Cron Bearer-token validation and Resend transient/permanent retry policy.
+- Stable event idempotency-key generation and bounded retry-window rules.
+- Upstream strict-fetch cache bypass, provider cooldown fail-closed behaviour,
+  no-stale-fallback behaviour, and request-class deduplication.
+- Drizzle migration journal/snapshot linkage, alert/notification constraints,
+  RLS state, named foreign keys, and SELECT-only notification grants.
+
+Alert evaluator and email outbox database integration tests are not yet
+configured as a separate PostgreSQL suite. Before release, run the migration
+and use staging-only tests to verify concurrent alert workers, user isolation,
+outbox claim/retry leases, and database constraints.
 
 ## 3. PostgreSQL integration tests
 
