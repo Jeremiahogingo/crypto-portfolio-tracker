@@ -40,6 +40,7 @@ The suite covers:
 - Above/below alert threshold crossing, disarming, and re-arming boundaries.
 - Rejection of cached/fallback provenance and invalid alert prices.
 - Cron Bearer-token validation and Resend transient/permanent retry policy.
+- QStash signed-request validation, including signature integrity, body hash, canonical URL, signing-key rotation, token expiry, and authorization claims.
 - Stable event idempotency-key generation and bounded retry-window rules.
 - Upstream strict-fetch cache bypass, provider cooldown fail-closed behaviour,
   no-stale-fallback behaviour, and request-class deduplication.
