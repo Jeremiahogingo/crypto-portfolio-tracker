@@ -266,6 +266,12 @@ export function parseServerEnvironment(
     );
   }
 
+  if (qstashEndpointUrl && !qstashCurrentSigningKey) {
+    throw new Error(
+      "Environment configuration error: QStASH signing keys are required when QSTASH_ENDPOINT_URL is configured."
+    );
+  }
+
   if (qstashEndpointUrl && new URL(qstashEndpointUrl).pathname !== "/api/cron/alerts") {
     throw new Error(
       "Environment configuration error: QSTASH_ENDPOINT_URL must target /api/cron/alerts."
