@@ -430,7 +430,7 @@ CRON_SECRET=
 # QStash scheduled POST verification
 QSTASH_CURRENT_SIGNING_KEY=
 QSTASH_NEXT_SIGNING_KEY=
-QSTASH_ENDPOINT_URL=
+QSTASH_ENDPOINT_URL=https://<staging-host>/api/cron/alerts
 
 # Optional Resend email delivery
 RESEND_API_KEY=
