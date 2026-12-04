@@ -365,3 +365,88 @@ test("strict requests do not join a normal cached fallback request", async () =>
   assert.equal(strictResult.source, "live");
   assert.equal(strictResult.data, "fresh-upstream-value");
 });
+
+
+test("strict requests bypass an otherwise fresh cache entry", async () => {
+  let now = 9_000_000;
+  let calls = 0;
+  const coordinator = new UpstreamRequestCoordinator({ now: () => now });
+
+  await coordinator.request("strict:fresh", 60_000, 900_000, async () => {
+    calls++;
+    return { price: 100 };
+  });
+
+  now += 1_000;
+  const result = await coordinator.request(
+    "strict:fresh",
+    60_000,
+    900_000,
+    async () => {
+      calls++;
+      return { price: 101 };
+    },
+    { requireUpstream: true }
+  );
+
+  assert.equal(calls, 2);
+  assert.equal(result.source, "live");
+  assert.deepEqual(result.data, { price: 101 });
+});
+
+test("strict requests fail closed during provider cooldown despite cached data", async () => {
+  let now = 10_000_000;
+  let calls = 0;
+  const coordinator = new UpstreamRequestCoordinator({ now: () => now });
+
+  await coordinator.request("strict:cooldown", 0, 60_000, async () => {
+    calls++;
+    return { price: 100 };
+  });
+
+  now += 1;
+  await assert.rejects(
+    coordinator.request(
+      "strict:trigger",
+      0,
+      60_000,
+      async () => { throw createRateLimitError("30"); }
+    ),
+    /429/
+  );
+
+  await assert.rejects(
+    coordinator.request(
+      "strict:cooldown",
+      60_000,
+      900_000,
+      async () => {
+        calls++;
+        return { price: 101 };
+      },
+      { requireUpstream: true }
+    ),
+    UpstreamRateLimitError
+  );
+
+  assert.equal(calls, 1);
+});
+
+test("strict requests never fall back to stale data after an upstream failure", async () => {
+  let now = 11_000_000;
+  const coordinator = new UpstreamRequestCoordinator({ now: () => now });
+
+  await coordinator.request("strict:stale", 0, 60_000, async () => ({ price: 100 }));
+  now += 1;
+
+  await assert.rejects(
+    coordinator.request(
+      "strict:stale",
+      0,
+      60_000,
+      async () => { throw new Error("temporary provider failure"); },
+      { requireUpstream: true }
+    ),
+    /temporary provider failure/
+  );
+});
