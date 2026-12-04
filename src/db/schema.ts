@@ -568,6 +568,18 @@ export const notifications = pgTable(
       "notifications_alert_sequence_check",
       sql`${table.alertTriggerSequence} > 0`
     ),
+    check(
+      "notifications_target_price_check",
+      sql`${table.targetPrice} > 0`
+    ),
+    check(
+      "notifications_observed_price_check",
+      sql`${table.observedPrice} > 0`
+    ),
+    check(
+      "notifications_email_idempotency_key_check",
+      sql`length(${table.emailIdempotencyKey}) BETWEEN 1 AND 256`
+    ),
 
     // Authenticated clients can read their own notifications. Mutations,
     // including read state and email delivery state, go through owner-scoped
