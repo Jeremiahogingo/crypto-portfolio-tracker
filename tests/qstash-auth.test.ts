@@ -113,6 +113,13 @@ test("rejects a token issued too far in the future", () => {
   assert.equal(verify(signature, { nowMs: nowSeconds * 1_000 }), false);
 });
 
+test("rejects a QStash token without a delivery identifier", () => {
+  assert.equal(
+    verify(createSignature({ claims: { jti: "" } })),
+    false
+  );
+});
+
 test("rejects an invalid QStash issuer", () => {
   assert.equal(
     verify(createSignature({ claims: { iss: "not-upstash" } })),
