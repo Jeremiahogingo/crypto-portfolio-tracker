@@ -68,6 +68,8 @@ interface FetchOptions {
     string,
     string | number | boolean | undefined
   >;
+  /** Require a successful upstream response; never use cached data. */
+  requireUpstream?: boolean;
 }
 
 // --------------------------------------------------
@@ -88,6 +90,7 @@ async function cgFetch<T>(
   const {
     revalidate = 60,
     params,
+    requireUpstream = false,
   } = options;
 
   const url = new URL(`${BASE_URL}${path}`);
@@ -163,7 +166,8 @@ async function cgFetch<T>(
           502
         );
       }
-    }
+    },
+    { requireUpstream }
   );
 }
 
@@ -200,10 +204,12 @@ export interface GetMarketsParams {
  * API route before this function is called.
  */
 export async function getMarkets(
-  params: GetMarketsParams = {}
+  params: GetMarketsParams = {},
+  options: { requireUpstream?: boolean } = {}
 ) {
   return cgFetch<CGMarketCoin[]>("/coins/markets", {
     revalidate: 60,
+    requireUpstream: options.requireUpstream,
 
     params: {
       vs_currency: params.vs_currency ?? "usd",
