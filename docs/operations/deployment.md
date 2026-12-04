@@ -99,9 +99,10 @@ Both keys are accepted during key rotation.
 Create one schedule from the QStash Console or with its schedule
 API. The following PowerShell example uses a stable staging schedule ID and
 reads the QStash API token from a local variable (never commit it). Set `QSTASH_API_URL` to the region selected for your QStash account. The
-default EU URL is `https://qstash.upstash.io`; the US region URL is
-`https://qstash-us-east-1.upstash.io`. Your API token, signing keys, and
-schedule must all belong to the same region:
+EU region is `https://qstash-eu-central-1.upstash.io` (also available as
+`https://qstash.upstash.io`); the US region is
+`https://qstash-us-east-1.upstash.io`. Each region is independent, so your
+API token, signing keys, and schedule must all belong to the same region:
 
 ```powershell
 $destination = [uri]::EscapeDataString($env:QSTASH_ENDPOINT_URL)
