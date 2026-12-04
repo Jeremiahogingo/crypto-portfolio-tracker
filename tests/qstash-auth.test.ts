@@ -110,10 +110,10 @@ test("does not require optional iat and jti claims beyond QStash receiver checks
   assert.equal(verify(signature), true);
 });
 
-test("rejects a QStash token without a delivery identifier", () => {
+test("accepts a QStash token without an optional delivery identifier claim", () => {
   assert.equal(
     verify(createSignature({ claims: { jti: "" } })),
-    false
+    true
   );
 });
 
