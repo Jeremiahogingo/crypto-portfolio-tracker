@@ -22,6 +22,7 @@ export async function markNotificationRead(id: string) {
       isNull(notifications.readAt),
     ));
   revalidatePath("/notifications");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
