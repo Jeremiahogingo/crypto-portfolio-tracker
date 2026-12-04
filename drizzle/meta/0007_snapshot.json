@@ -222,7 +222,7 @@
           "value": "\"alerts\".\"trigger_count\" >= 0"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.holdings": {
       "name": "holdings",
