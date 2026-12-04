@@ -96,19 +96,30 @@ QStash JWT signature, issuer, destination URL, expiry, not-before time,
 delivery identifier, and SHA-256 hash of the raw request body are valid.
 Both keys are accepted during key rotation.
 
-Create one schedule in the QStash console:
+Create one schedule from the QStash Console or with its schedule
+API. The following PowerShell example uses a stable staging schedule ID and
+reads the QStash API token from a local variable (never commit it):
 
-- Destination: the exact `QSTASH_ENDPOINT_URL` above.
-- Cron expression: `*/5 * * * *` (five-minute cadence, UTC by default).
-- HTTP method: `POST`.
-- Content type: `application/json`.
-- Body: `{}`.
-- Retries: 3.
+```powershell
+$headers = @{
+  Authorization = "Bearer $env:QSTASH_TOKEN"
+  "Content-Type" = "application/json"
+  "Upstash-Cron" = "*/5 * * * *"
+  "Upstash-Schedule-Id" = "crypto-portfolio-tracker-alerts-staging"
+  "Upstash-Method" = "POST"
+  "Upstash-Retries" = "3"
+}
 
-Use a stable schedule ID such as `crypto-portfolio-tracker-alerts-staging`
-for staging and a different ID for production. QStash's API supports updating
-a schedule by reusing its schedule ID. Do not configure the production
-schedule until the production deployment is intentionally released.
+Invoke-RestMethod -Method Post `
+  -Uri "https://qstash.upstash.io/v2/schedules/$env:QSTASH_ENDPOINT_URL" `
+  -Headers $headers `
+  -Body "{}"
+```
+
+Keep the same schedule ID when updating this staging schedule. Use a
+different ID for production and do not create it until production is
+intentionally released. Verify the returned destination, method, cron
+expression, retry count, and schedule ID in the QStash Console.
 
 The QStash API token is needed only by an administrator creating or managing
 the schedule. It is not required by the application worker and must not be
