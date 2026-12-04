@@ -6,7 +6,7 @@ import { deliverPendingAlertEmails, evaluateEnabledAlerts } from "@/lib/alerts/p
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function runAlertWorker(request: NextRequest): Promise<NextResponse> {
   if (!isValidCronAuthorization(
     request.headers.get("authorization"),
     serverEnv.alertsCronSecret
@@ -56,4 +56,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ success: true, evaluation, delivery }, {
     headers: { "Cache-Control": "no-store" },
   });
+}
+
+// Vercel Cron invokes configured jobs with GET requests.
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  return runAlertWorker(request);
+}
+
+// POST remains available for authenticated manual/operational invocation.
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  return runAlertWorker(request);
 }
