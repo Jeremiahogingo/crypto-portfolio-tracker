@@ -29,6 +29,7 @@ export interface ServerEnvironmentInput {
   alertsCronSecret?: string;
   qstashCurrentSigningKey?: string;
   qstashNextSigningKey?: string;
+  qstashEndpointUrl?: string;
   nodeEnv?: string;
 }
 
@@ -41,6 +42,7 @@ export interface ServerEnvironment {
   alertsCronSecret?: string;
   qstashCurrentSigningKey?: string;
   qstashNextSigningKey?: string;
+  qstashEndpointUrl?: string;
 }
 
 const DEFAULT_COINGECKO_BASE_URL =
@@ -243,10 +245,30 @@ export function parseServerEnvironment(
   const alertsCronSecret = input.alertsCronSecret?.trim() || undefined;
   const qstashCurrentSigningKey = input.qstashCurrentSigningKey?.trim() || undefined;
   const qstashNextSigningKey = input.qstashNextSigningKey?.trim() || undefined;
+  const configuredQstashEndpoint = input.qstashEndpointUrl?.trim();
+  const qstashEndpointUrl = configuredQstashEndpoint
+    ? normalizeServiceUrl(parseServiceUrl(
+        configuredQstashEndpoint,
+        "QSTASH_ENDPOINT_URL",
+        input.nodeEnv
+      ))
+    : undefined;
 
   if (Boolean(qstashCurrentSigningKey) !== Boolean(qstashNextSigningKey)) {
     throw new Error(
       "Environment configuration error: QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY must be configured together."
+    );
+  }
+
+  if (qstashCurrentSigningKey && !qstashEndpointUrl) {
+    throw new Error(
+      "Environment configuration error: QSTASH_ENDPOINT_URL is required when QStash signing keys are configured."
+    );
+  }
+
+  if (qstashEndpointUrl && new URL(qstashEndpointUrl).pathname !== "/api/cron/alerts") {
+    throw new Error(
+      "Environment configuration error: QSTASH_ENDPOINT_URL must target /api/cron/alerts."
     );
   }
 
@@ -279,5 +301,6 @@ export function parseServerEnvironment(
     alertsCronSecret,
     qstashCurrentSigningKey,
     qstashNextSigningKey,
+    qstashEndpointUrl,
   };
 }
