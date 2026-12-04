@@ -91,9 +91,6 @@ export function isValidQStashSignature(
     || claims.sub !== input.url
     || typeof claims.exp !== "number"
     || typeof claims.nbf !== "number"
-    || typeof claims.iat !== "number"
-    || typeof claims.jti !== "string"
-    || claims.jti.length === 0
     || typeof claims.body !== "string"
   ) {
     return false;
@@ -103,7 +100,6 @@ export function isValidQStashSignature(
   if (
     claims.exp <= nowSeconds
     || claims.nbf > nowSeconds
-    || claims.iat > nowSeconds + 60
   ) {
     return false;
   }
@@ -112,7 +108,8 @@ export function isValidQStashSignature(
     .update(input.body, "utf8")
     .digest("base64url");
 
-  if (!timingSafeTextEqual(claims.body, expectedBodyHash)) {
+  // QStash's SDK compares Base64URL hashes after stripping optional padding.
+  if (!timingSafeTextEqual(claims.body.replace(/=+$/, ""), expectedBodyHash)) {
     return false;
   }
 
