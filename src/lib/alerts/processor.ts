@@ -1,30 +1,83 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { alerts, notifications } from "@/db/schema";
+import { serverEnv } from "@/lib/env/server";
 import { getMarkets } from "@/lib/api/coingecko";
 import { normalizeCoin } from "@/lib/api/normalize";
-import { evaluateAlert } from "@/lib/alerts/evaluation";
-import { sendAlertEmail } from "@/lib/alerts/email";
+import {
+  evaluateAlert,
+  isTrustedLiveMarketSource,
+  isUsableAlertPrice,
+} from "@/lib/alerts/evaluation";
+import {
+  createAlertEmailIdempotencyKey,
+  getAlertEmailRetryDelayMs,
+  isInsideResendIdempotencyWindow,
+  MAX_ALERT_EMAIL_ATTEMPTS,
+  RESEND_IDEMPOTENCY_RETRY_WINDOW_MS,
+} from "@/lib/alerts/delivery-policy";
+import { ResendDeliveryError, sendAlertEmail } from "@/lib/alerts/email";
 
 const MAX_ALERTS_PER_RUN = 200;
-const MAX_EMAIL_ATTEMPTS = 6;
+const MAX_EMAILS_PER_RUN = 50;
+const EMAIL_LOCK_LEASE_MS = 5 * 60 * 1_000;
 
-export async function evaluateEnabledAlerts(): Promise<{ evaluated: number; triggered: number; skipped: number }> {
-  const enabled = await db.select({
-    id: alerts.id, coinId: alerts.coinId, symbol: alerts.symbol,
-    condition: alerts.condition, targetPrice: alerts.targetPrice,
-    isArmed: alerts.isArmed,
-  }).from(alerts).where(eq(alerts.enabled, true)).limit(MAX_ALERTS_PER_RUN);
+type EvaluationOutcome = "triggered" | "evaluated" | "skipped" | "missing";
+
+export async function evaluateEnabledAlerts(): Promise<{
+  evaluated: number;
+  triggered: number;
+  skipped: number;
+}> {
+  // Always choose the least recently attempted alerts first. Updating the
+  // attempt timestamp on provider failures prevents the first batch from
+  // starving all remaining alerts when the provider is unavailable.
+  const enabled = await db
+    .select({
+      id: alerts.id,
+      coinId: alerts.coinId,
+      createdAt: alerts.createdAt,
+    })
+    .from(alerts)
+    .where(eq(alerts.enabled, true))
+    .orderBy(sql`${alerts.lastEvaluatedAt} ASC NULLS FIRST`, asc(alerts.createdAt))
+    .limit(MAX_ALERTS_PER_RUN);
 
   if (!enabled.length) return { evaluated: 0, triggered: 0, skipped: 0 };
 
-  const ids = [...new Set(enabled.map((a) => a.coinId))];
-  const response = await getMarkets({ ids, per_page: ids.length, vs_currency: "usd" });
+  const ids = [...new Set(enabled.map((alert) => alert.coinId))];
+  let response: Awaited<ReturnType<typeof getMarkets>>;
 
-  // Only a direct, successful upstream response is eligible to trigger.
-  if (response.source !== "live") {
+  try {
+    response = await getMarkets(
+      { ids, per_page: ids.length, vs_currency: "usd" },
+      { requireUpstream: true }
+    );
+  } catch {
+    // A rate limit, timeout or provider outage is not a price observation.
+    // Record the attempt for fairness, but never change armed/trigger state.
+    await db.update(alerts)
+      .set({ lastEvaluatedAt: new Date() })
+      .where(and(
+        eq(alerts.enabled, true),
+        inArray(alerts.id, enabled.map((alert) => alert.id))
+      ));
+
+    return { evaluated: 0, triggered: 0, skipped: enabled.length };
+  }
+
+  // Strict requests bypass all cache paths. Keep this runtime guard as a
+  // defense in depth if a future client implementation changes.
+  if (!isTrustedLiveMarketSource(response.source)) {
+    await db.update(alerts)
+      .set({ lastEvaluatedAt: new Date() })
+      .where(and(
+        eq(alerts.enabled, true),
+        inArray(alerts.id, enabled.map((alert) => alert.id))
+      ));
+
     return { evaluated: 0, triggered: 0, skipped: enabled.length };
   }
 
@@ -33,40 +86,46 @@ export async function evaluateEnabledAlerts(): Promise<{ evaluated: number; trig
     return [normalized.id, normalized.price] as const;
   }));
 
-  let triggered = 0;
   let evaluated = 0;
+  let triggered = 0;
+  let skipped = 0;
 
   for (const alert of enabled) {
     const price = prices.get(alert.coinId);
-    if (price === null || price === undefined || !Number.isFinite(price) || price <= 0) continue;
-    const result = evaluateAlert({
-      condition: alert.condition as "above" | "below",
-      targetPrice: Number(alert.targetPrice),
-      isArmed: alert.isArmed,
-    }, price);
+    const now = new Date();
 
-    if (result.kind === "none") continue;
+    const outcome = await db.transaction(async (tx): Promise<EvaluationOutcome> => {
+      const locked = await tx.execute(sql`
+        SELECT id, user_id, coin_id, symbol, condition, target_price,
+               enabled, is_armed, trigger_count
+        FROM alerts
+        WHERE id = ${alert.id} AND enabled = true
+        FOR UPDATE
+      `);
 
-    const inserted = await db.transaction(async (tx) => {
-      // Lock the current row; a concurrent worker must re-read its armed state.
-      const locked = await tx.execute(sql`SELECT id, user_id, coin_id, symbol, condition, target_price, enabled, is_armed, trigger_count FROM alerts WHERE id = ${alert.id} AND enabled = true FOR UPDATE`);
       const row = (locked as unknown as Array<Record<string, unknown>>)[0];
-      if (!row) return false;
+      if (!row) return "missing";
 
-      const currentArmed = Boolean(row.is_armed);
-      const current = evaluateAlert({
+      if (!isUsableAlertPrice(price)) {
+        await tx.update(alerts).set({ lastEvaluatedAt: now })
+          .where(eq(alerts.id, alert.id));
+        return "skipped";
+      }
+
+      const state = evaluateAlert({
         condition: String(row.condition) as "above" | "below",
         targetPrice: Number(row.target_price),
-        isArmed: currentArmed,
+        isArmed: Boolean(row.is_armed),
       }, price);
-      if (current.kind === "none") return false;
 
-      if (current.kind === "rearm") {
+      if (state.kind !== "trigger") {
         await tx.update(alerts).set({
-          isArmed: true, lastObservedPrice: String(price),
-          lastEvaluatedAt: new Date(),
+          isArmed: state.nextArmed,
+          lastObservedPrice: String(price),
+          lastEvaluatedAt: now,
         }).where(eq(alerts.id, alert.id));
-        return false;
+
+        return "evaluated";
       }
 
       const sequence = Number(row.trigger_count) + 1;
@@ -78,82 +137,179 @@ export async function evaluateEnabledAlerts(): Promise<{ evaluated: number; trig
       const title = `${symbol} price alert triggered`;
       const message = `${symbol} is ${condition === "above" ? "at or above" : "at or below"} your target of $${targetPrice}. The observed live price is $${price}.`;
 
+      const accountRows = await tx.execute(sql`
+        SELECT email FROM auth.users WHERE id = ${userId} LIMIT 1
+      `);
+      const recipient = (accountRows as unknown as Array<{ email: string | null }>)[0]?.email ?? null;
+      const sender = serverEnv.resendFromEmail ?? null;
+      const emailReady = Boolean(serverEnv.resendApiKey && sender && recipient);
+
+      // Update crossing state and create the in-app notification/outbox row
+      // in the same transaction. A failed insert rolls back the disarm.
       await tx.update(alerts).set({
         isArmed: false,
         lastObservedPrice: String(price),
-        lastEvaluatedAt: new Date(),
-        lastTriggeredAt: new Date(),
+        lastEvaluatedAt: now,
+        lastTriggeredAt: now,
         triggerCount: sequence,
       }).where(eq(alerts.id, alert.id));
 
       await tx.insert(notifications).values({
-        userId, alertId: alert.id, alertTriggerSequence: sequence,
-        coinId, symbol, condition, targetPrice, observedPrice: String(price),
-        title, message, emailIdempotencyKey: `alert-${alert.id}-${sequence}`,
+        userId,
+        alertId: alert.id,
+        alertTriggerSequence: sequence,
+        coinId,
+        symbol,
+        condition,
+        targetPrice,
+        observedPrice: String(price),
+        title,
+        message,
+        emailStatus: emailReady ? "pending" : "failed",
+        emailRecipient: recipient,
+        emailSender: sender,
+        emailLastError: emailReady
+          ? null
+          : !serverEnv.resendApiKey || !sender
+            ? "Resend is not configured when this alert triggered."
+            : "The account has no email address when this alert triggered.",
+        emailIdempotencyKey: createAlertEmailIdempotencyKey(alert.id, sequence),
       });
-      return true;
+
+      return "triggered";
     });
 
-    evaluated++;
-    if (inserted) triggered++;
+    if (outcome === "triggered") {
+      evaluated++;
+      triggered++;
+    } else if (outcome === "evaluated") {
+      evaluated++;
+    } else if (outcome === "skipped") {
+      skipped++;
+    }
   }
 
-  return { evaluated, triggered, skipped: 0 };
+  return { evaluated, triggered, skipped };
 }
 
-export async function deliverPendingAlertEmails(): Promise<{ sent: number; retried: number; skipped: number }> {
+export async function deliverPendingAlertEmails(): Promise<{
+  sent: number;
+  retried: number;
+  failed: number;
+  skipped: number;
+}> {
   const now = new Date();
+  const retryCutoff = new Date(now.getTime() - RESEND_IDEMPOTENCY_RETRY_WINDOW_MS);
+
+  const expired = await db.execute(sql`
+    UPDATE notifications
+    SET email_status = 'failed',
+        email_locked_at = NULL,
+        email_last_error = 'Resend idempotency retry window expired; manual review is required.'
+    WHERE email_status IN ('pending', 'processing')
+      AND email_first_attempt_at IS NOT NULL
+      AND email_first_attempt_at < ${retryCutoff}
+    RETURNING id
+  `);
+
+  // One atomic claim operation; SKIP LOCKED allows multiple cron workers.
   const claimed = await db.execute(sql`
     WITH candidates AS (
       SELECT id FROM notifications
       WHERE email_status IN ('pending', 'processing')
         AND email_next_attempt_at <= ${now}
-        AND email_attempts < ${MAX_EMAIL_ATTEMPTS}
-        AND (email_locked_at IS NULL OR email_locked_at < ${new Date(now.getTime() - 5 * 60_000)})
+        AND email_attempts < ${MAX_ALERT_EMAIL_ATTEMPTS}
+        AND (email_locked_at IS NULL OR email_locked_at < ${new Date(now.getTime() - EMAIL_LOCK_LEASE_MS)})
+        AND (email_first_attempt_at IS NULL OR email_first_attempt_at >= ${retryCutoff})
       ORDER BY created_at
-      LIMIT 50
+      LIMIT ${MAX_EMAILS_PER_RUN}
       FOR UPDATE SKIP LOCKED
     )
     UPDATE notifications n
-    SET email_status = 'processing', email_locked_at = ${now},
-        email_attempts = n.email_attempts + 1
-    FROM candidates c WHERE n.id = c.id
-    RETURNING n.id, n.user_id, n.title, n.message, n.email_attempts, n.email_idempotency_key
+    SET email_status = 'processing',
+        email_locked_at = ${now},
+        email_attempts = n.email_attempts + 1,
+        email_first_attempt_at = COALESCE(n.email_first_attempt_at, ${now})
+    FROM candidates c
+    WHERE n.id = c.id
+    RETURNING n.id, n.title, n.message, n.email_attempts,
+              n.email_idempotency_key, n.email_recipient, n.email_sender,
+              n.email_first_attempt_at
   `);
 
   const rows = claimed as unknown as Array<Record<string, unknown>>;
-  let sent = 0, retried = 0;
+  let sent = 0;
+  let retried = 0;
+  let failed = (expired as unknown as Array<{ id: string }>).length;
 
   for (const row of rows) {
     const id = String(row.id);
     const attempts = Number(row.email_attempts);
+
     try {
-      const recipientRows = await db.execute(sql`SELECT email FROM auth.users WHERE id = ${String(row.user_id)} LIMIT 1`);
-      const recipient = (recipientRows as unknown as Array<{ email: string | null }>)[0];
-      if (!recipient?.email) throw new Error("Notification recipient has no account email.");
+      if (typeof row.email_recipient !== "string" || typeof row.email_sender !== "string") {
+        throw new ResendDeliveryError("The persisted recipient or sender is missing.", false);
+      }
+
       const result = await sendAlertEmail({
-        to: recipient.email,
+        from: row.email_sender,
+        to: row.email_recipient,
         subject: String(row.title),
         text: String(row.message),
         idempotencyKey: String(row.email_idempotency_key),
       });
-      await db.update(notifications).set({
-        emailStatus: "sent", emailSentAt: new Date(),
-        resendEmailId: result.id, emailLockedAt: null, emailLastError: null,
-      }).where(eq(notifications.id, id));
-      sent++;
-    } catch (error) {
-      const exhausted = attempts >= MAX_EMAIL_ATTEMPTS;
-      const delayMs = Math.min(60 * 60_000, 30_000 * 2 ** Math.max(0, attempts - 1));
-      await db.update(notifications).set({
-        emailStatus: exhausted ? "failed" : "pending",
-        emailNextAttemptAt: new Date(Date.now() + delayMs),
+
+      const updated = await db.update(notifications).set({
+        emailStatus: "sent",
+        emailSentAt: new Date(),
+        resendEmailId: result.id,
         emailLockedAt: null,
-        emailLastError: error instanceof Error ? error.message.slice(0, 500) : "Unknown delivery error",
-      }).where(eq(notifications.id, id));
-      retried++;
+        emailLastError: null,
+      }).where(and(
+        eq(notifications.id, id),
+        eq(notifications.emailStatus, "processing"),
+        eq(notifications.emailAttempts, attempts),
+      )).returning({ id: notifications.id });
+
+      if (updated.length) sent++;
+    } catch (error) {
+      const retryable = error instanceof ResendDeliveryError
+        ? error.retryable
+        : true;
+      const exhausted = attempts >= MAX_ALERT_EMAIL_ATTEMPTS;
+      const firstAttempt = row.email_first_attempt_at instanceof Date
+        ? row.email_first_attempt_at
+        : row.email_first_attempt_at
+          ? new Date(String(row.email_first_attempt_at))
+          : null;
+      const insideWindow = isInsideResendIdempotencyWindow(firstAttempt, new Date());
+      const willRetry = retryable && !exhausted && insideWindow;
+
+      const message = error instanceof Error
+        ? error.message.slice(0, 500)
+        : "Unknown email delivery error";
+
+      const updated = await db.update(notifications).set({
+        emailStatus: willRetry ? "pending" : "failed",
+        emailNextAttemptAt: willRetry
+          ? new Date(Date.now() + getAlertEmailRetryDelayMs(attempts))
+          : now,
+        emailLockedAt: null,
+        emailLastError: willRetry || !insideWindow
+          ? message
+          : `${message} Delivery will not be retried.`,
+      }).where(and(
+        eq(notifications.id, id),
+        eq(notifications.emailStatus, "processing"),
+        eq(notifications.emailAttempts, attempts),
+      )).returning({ id: notifications.id });
+
+      if (updated.length) {
+        if (willRetry) retried++;
+        else failed++;
+      }
     }
   }
 
-  return { sent, retried, skipped: 0 };
+  return { sent, retried, failed, skipped: 0 };
 }
