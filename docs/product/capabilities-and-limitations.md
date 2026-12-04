@@ -57,12 +57,30 @@ and uses those snapshots.
 The current accounting rule is weighted-average cost. It is not a tax-lot
 engine and does not calculate FIFO/specific-identification tax obligations.
 
-## 5. Alerts and future notification delivery
+## 5. Alerts and notifications
 
-The database stores user-owned alert configurations with a direction,
-threshold, and enabled flag. Do not assume alert evaluation, scheduled polling,
-email delivery, or push delivery is active solely because an alert row exists.
-Document and test the relevant worker/provider if it is added or deployed.
+Users can create and manage price-alert configurations and view durable in-app
+notifications at `/notifications`. The protected scheduled worker evaluates
+enabled alerts against a successful upstream CoinGecko response, then writes
+the trigger state and notification in the same database transaction.
+
+The worker intentionally fails closed: a fresh process cache hit, stale cached
+quote, static fallback, missing price, or upstream error cannot trigger an
+alert. Each alert is re-armed only after price moves back across its threshold.
+
+Email delivery is implemented through Resend's API and a database outbox.
+Delivery requires `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL`.
+Transient failures are retried with the same stored request payload and
+trigger-specific idempotency key, within a bounded retry window. When Resend
+is not configured at trigger time, the in-app notification is still created
+and the email status records that delivery was unavailable; that notification
+is not automatically re-enqueued later.
+
+The Vercel schedule is five-minute cadence and requires a Vercel plan that
+supports minute-level Cron Jobs, or an external scheduler that calls the
+protected endpoint. A checked-in scheduler definition does not prove that a
+deployment has the required plan, secret, migration, or runtime configuration.
+Push notifications are not implemented.
 
 ## 6. Explicit non-goals
 
