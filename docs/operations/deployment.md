@@ -24,7 +24,7 @@ environment or secret store.
 | DATABASE_URL | Yes | Server only |
 | COINGECKO_BASE_URL | No | Server only |
 | COINGECKO_DEMO_API_KEY | No | Server only |
-| CRON_SECRET | Yes when using Vercel Cron | Server only |
+| CRON_SECRET | Yes when using a scheduled alert worker | Server only |
 | RESEND_API_KEY | No; required for email delivery | Server only |
 | RESEND_FROM_EMAIL | No; required with RESEND_API_KEY | Server only |
 
@@ -73,16 +73,23 @@ Never expose service-role credentials in browser code.
 
 ### Alert scheduler and email delivery
 
-The Vercel deployment uses `vercel.json` to invoke
-`GET /api/cron/alerts` every five minutes. Vercel Hobby cron jobs are limited
-to daily schedules; use a plan that supports minute-level schedules or an
-external scheduler for the configured five-minute cadence. An external
-scheduler can call the same endpoint.
+The alert worker is host-independent. Use an external scheduler such as
+[cron-job.org](https://cron-job.org/) to invoke `GET /api/cron/alerts` every
+five minutes. Configure the job with:
 
-Configure `CRON_SECRET` as a random server-side secret of at least 32
-characters. Vercel sends it as `Authorization: Bearer <CRON_SECRET>`.
-Non-Vercel schedulers must send the same header. `ALERTS_CRON_SECRET` is
-retained as a backwards-compatible alias.
+- URL: `https://<deployed-host>/api/cron/alerts`
+- Method: `GET`
+- Schedule: every five minutes (`*/5 * * * *`)
+- Custom header: `Authorization: Bearer <CRON_SECRET>`
+
+cron-job.org supports custom HTTP headers and schedules as frequent as once
+per minute. Its free service does not provide an uptime guarantee, so monitor
+execution history and use a scheduler with an SLA if missed alert evaluations
+would be unacceptable. Do not put the secret in the URL or query string.
+
+Generate `CRON_SECRET` as a random server-side secret of at least 32
+characters and configure the exact same value in the application host and
+scheduler. `ALERTS_CRON_SECRET` is retained as a backwards-compatible alias.
 
 Email delivery uses Resend. Configure `RESEND_API_KEY` and a verified
 `RESEND_FROM_EMAIL` sender. When these are absent, in-app notifications are
@@ -192,7 +199,7 @@ platform.
 - [ ] Login, logout and protected-route behaviour work.
 - [ ] User data remains owner-scoped.
 - [ ] Market APIs return expected live/cached/fallback metadata.
-- [ ] Alert scheduler authenticates with CRON_SECRET and is invoked at the intended cadence.
+- [ ] External scheduler authenticates with CRON_SECRET and is invoked at the intended cadence.
 - [ ] Alert evaluation fails closed during CoinGecko cooldown/outage and never triggers from cache/fallback quotes.
 - [ ] In-app notification reads and owner-scoped mutations work.
 - [ ] Resend sender is verified and a test email reaches the intended recipient.
