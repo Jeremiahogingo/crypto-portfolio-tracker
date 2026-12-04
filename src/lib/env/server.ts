@@ -21,6 +21,7 @@ export const serverEnv = Object.freeze(
     alertsCronSecret: process.env.CRON_SECRET?.trim() || process.env.ALERTS_CRON_SECRET,
     qstashCurrentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY,
     qstashNextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY,
+    qstashEndpointUrl: process.env.QSTASH_ENDPOINT_URL,
     nodeEnv: process.env.NODE_ENV,
   })
 );
