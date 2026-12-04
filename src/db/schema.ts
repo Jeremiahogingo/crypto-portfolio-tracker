@@ -519,6 +519,10 @@ export const notifications = pgTable(
       .notNull()
       .defaultNow(),
 
+    // Snapshot recipient and sender so retries always reuse the same payload.
+    emailRecipient: text("email_recipient"),
+    emailSender: text("email_sender"),
+    emailFirstAttemptAt: timestamp("email_first_attempt_at", { withTimezone: true }),
     emailLockedAt: timestamp("email_locked_at", { withTimezone: true }),
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
     resendEmailId: text("resend_email_id"),
@@ -528,7 +532,7 @@ export const notifications = pgTable(
   (table) => [
     index("notifications_user_created_idx").on(
       table.userId,
-      table.createdAt
+      table.createdAt.desc()
     ),
     index("notifications_email_queue_idx").on(
       table.emailStatus,
@@ -560,18 +564,13 @@ export const notifications = pgTable(
       sql`${table.alertTriggerSequence} > 0`
     ),
 
-    // User-scoped reads/updates. Inserts are performed by the trusted
-    // server-side evaluator and never directly by a browser client.
+    // Authenticated clients can read their own notifications. Mutations,
+    // including read state and email delivery state, go through owner-scoped
+    // server actions using the trusted server-side database connection.
     pgPolicy("notifications_select_own", {
       for: "select",
       to: "authenticated",
       using: sql`auth.uid() = user_id`,
-    }),
-    pgPolicy("notifications_update_own", {
-      for: "update",
-      to: "authenticated",
-      using: sql`auth.uid() = user_id`,
-      withCheck: sql`auth.uid() = user_id`,
     }),
   ]
 ).enableRLS();
