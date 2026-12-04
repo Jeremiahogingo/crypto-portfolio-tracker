@@ -45,6 +45,10 @@ CREATE TABLE "notifications" (
     CHECK ("alert_trigger_sequence" > 0),
   CONSTRAINT "notifications_condition_check"
     CHECK ("condition" IN ('above', 'below')),
+  CONSTRAINT "notifications_target_price_check"
+    CHECK ("target_price" > 0),
+  CONSTRAINT "notifications_observed_price_check"
+    CHECK ("observed_price" > 0),
   CONSTRAINT "notifications_email_status_check"
     CHECK ("email_status" IN ('pending', 'processing', 'sent', 'failed')),
   CONSTRAINT "notifications_email_attempts_check"
