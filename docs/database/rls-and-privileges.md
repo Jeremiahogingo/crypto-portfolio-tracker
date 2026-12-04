@@ -8,12 +8,16 @@ The application has two related but distinct controls:
 2. Database policy and application query predicates determine which rows that
    user may access.
 
-RLS is enabled on the six application-owned public tables: `profiles`,
-`portfolios`, `holdings`, `transactions`, `watchlist_items`, and `alerts`.
+RLS is enabled on the seven application-owned public tables: `profiles`,
+`portfolios`, `holdings`, `transactions`, `watchlist_items`, `alerts`, and `notifications`.
 Policies are scoped to the `authenticated` database role. Profile policies use
 `auth.uid() = id`; the other user-owned tables use `auth.uid() = user_id`.
 Update policies require both a valid existing row (`USING`) and a valid
-resulting row (`WITH CHECK`).
+resulting row (`WITH CHECK`). The `notifications` table is read-only for the
+authenticated database role: it has a SELECT owner policy and SELECT-only
+grant. Read-state mutations and email outbox writes are performed through
+owner-scoped, server-only actions and the protected worker using the
+privileged Drizzle connection.
 
 ## 2. The privileged Drizzle connection
 
