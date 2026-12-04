@@ -77,10 +77,13 @@ is not configured at trigger time, the in-app notification is still created
 and the email status records that delivery was unavailable; that notification
 is not automatically re-enqueued later.
 
-The alert worker is scheduled independently of the application host. An
-external scheduler must invoke the protected endpoint at the intended cadence
-and send the configured Bearer token. A scheduler configuration does not prove
-that a deployment has the required secret, migration, or runtime configuration.
+The alert worker is scheduled independently of the application host.
+QStash sends signed POST deliveries every five minutes. The deployment must
+have its current and next signing keys configured and an exact public endpoint
+URL. The QStash Free plan currently lists 1,000 messages per day; a five-minute
+schedule consumes 288 deliveries daily before retries. A configured schedule
+does not prove that the target database migration or runtime environment is
+ready.
 Push notifications are not implemented.
 
 ## 6. Explicit non-goals
