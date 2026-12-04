@@ -46,5 +46,13 @@ jobs:
       - name: Unit and regression tests
         run: npm test
 
+      - name: M3 PostgreSQL alert acceptance tests
+        if: ${{ secrets.M3_DATABASE_URL != '' && secrets.M3_TEST_USER_A_ID != '' && secrets.M3_TEST_USER_B_ID != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.M3_DATABASE_URL }}
+          M3_TEST_USER_A_ID: ${{ secrets.M3_TEST_USER_A_ID }}
+          M3_TEST_USER_B_ID: ${{ secrets.M3_TEST_USER_B_ID }}
+        run: npm run test:db:alerts
+
       - name: Production build
         run: npm run build
