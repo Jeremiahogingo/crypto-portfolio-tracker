@@ -241,14 +241,23 @@ into this public HTTP route table.
 `GET /api/cron/alerts` is the scheduled worker entry point invoked by an
 external scheduler (configured at a five-minute cadence). It evaluates up
 to 200 enabled alerts from a strict upstream-only CoinGecko request, creates
-in-app notifications transactionally, and then drains up to 50 pending
+in-app notifications transactionally, and then drains up to 20 pending
 Resend email outbox records. `POST` is also supported for an authenticated
 manual invocation.
 
-Both methods require `Authorization: Bearer <CRON_SECRET>`. The secret is
-server-only, must contain at least 32 characters, and is compared using a
-constant-time byte comparison. Do not expose it in browser code, query
-parameters, URLs, or logs.
+Scheduled requests use `POST` and QStash's `Upstash-Signature`
+JWT. The handler validates the signature and both rotating signing keys,
+the issuer, exact `QSTASH_ENDPOINT_URL`, expiry/not-before timestamps,
+delivery ID, and raw request-body hash. Set
+`QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, and
+`QSTASH_ENDPOINT_URL` in the server-only environment.
+
+`GET` remains for manual operations and requires
+`Authorization: Bearer <CRON_SECRET>`. A manual `POST` may use the same
+Bearer authentication when no QStash signature header is present. The
+shared secret must contain at least 32 characters and is compared in
+constant time. Never expose it in browser code, query parameters, URLs,
+or logs.
 
 Alert evaluation bypasses both fresh and stale market cache entries. If
 CoinGecko is in cooldown, returns an error, or does not provide a positive
