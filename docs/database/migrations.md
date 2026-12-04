@@ -14,7 +14,7 @@ just to make it match a new schema; add a forward migration instead.
 
 ## 2. Current migration sequence
 
-The local project history has been verified through `0006`:
+The committed migration history includes the following sequence:
 
 | Tag | Purpose |
 |---|---|
@@ -27,11 +27,13 @@ The local project history has been verified through `0006`:
 | `0006_transaction-total-precision` | Widen `transactions.total_value` to `NUMERIC(48,16)` |
 | `0007_durable-alert-notifications` | Alert trigger state, fair evaluation index, durable notifications, email outbox, owner RLS and read-only client grants |
 
-The committed M3 branch now contains the `0007_durable-alert-notifications`
-migration, journal entry, and matching snapshot. This migration has not been
-applied or verified against your staging/production database in this workflow.
-The last previously reported database state was through the 0006 schema; verify
-the actual `drizzle.__drizzle_migrations` table before applying 0007.
+The M3 PostgreSQL acceptance suite has passed against the configured test
+database, exercising the notification schema, transactions, row locks, RLS,
+and read-only grants. Before deploying to any other staging or production
+database, independently verify its `drizzle.__drizzle_migrations` table and
+apply migration 0007 through the reviewed release process if it is pending.
+A successful integration run does not prove that every deployment target has
+been migrated.
 
 ## 3. Generate a migration
 
