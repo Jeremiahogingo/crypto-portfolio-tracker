@@ -237,3 +237,26 @@ test("server environment rejects an excessively long CoinGecko API key", () => {
     /exceeds the supported length/
   );
 });
+
+
+test("server environment trims and accepts a sufficiently long alert cron secret", () => {
+  const secret = "a".repeat(48);
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    alertsCronSecret: `  ${secret}  `,
+    nodeEnv: "production",
+  });
+
+  assert.equal(result.alertsCronSecret, secret);
+});
+
+test("server environment rejects a short alert cron secret", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      alertsCronSecret: "too-short",
+      nodeEnv: "production",
+    }),
+    /CRON_SECRET must contain at least 32 characters/
+  );
+});
