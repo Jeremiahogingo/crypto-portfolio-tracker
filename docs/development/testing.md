@@ -69,7 +69,45 @@ row lock. Rolled-back transactions also consume sequence values, so sequence
 gaps are expected. The suite is not a load test and is not designed to run
 concurrently with production activity.
 
-## 4. Required checks before a merge
+## 4. M3 PostgreSQL alert acceptance tests
+
+Run against a dedicated Supabase staging/test project after applying all
+committed migrations:
+
+```powershell
+$env:M3_TEST_USER_A_ID = "<existing auth.users UUID for test user A>"
+$env:M3_TEST_USER_B_ID = "<existing auth.users UUID for test user B>"
+npm run test:db:alerts
+```
+
+The test requires `DATABASE_URL` and two distinct, existing Supabase Auth
+user UUIDs. Use accounts created only for integration testing; do not use
+production customer identities. The database connection must be able to
+insert/delete fixture rows, set the `authenticated` role, and inspect the
+Supabase `auth.users` table. Keep the credentials in `.env.local` or an
+approved secret store; never commit them.
+
+The suite creates uniquely named alerts and notifications and deletes its
+fixtures in a `finally` block. It exercises the actual PostgreSQL transactions
+and row locks while injecting deterministic market data and an in-memory
+email sender. It does not call CoinGecko or Resend. It verifies:
+
+- Two concurrent alert evaluators can create only one trigger notification.
+- Disabled alerts are not evaluated or mutated.
+- Provider outages do not create false trigger observations.
+- Concurrent outbox workers claim and send a notification once.
+- Transient delivery failures persist retry state and can later succeed.
+- Expired processing leases can be reclaimed.
+- Exhausted jobs are finalized without another provider call.
+- The authenticated database role sees only its own notifications and cannot
+  mutate email delivery state.
+
+Run this only against a disposable/staging database. The integration script
+deletes its own fixture rows and must not be pointed at a production database.
+If the test process is interrupted before cleanup, remove only rows carrying
+the unique `m3-integration-` coin ID prefix after verifying the fixture owner.
+
+## 5. Required checks before a merge
 
 ```powershell
 npm test
@@ -84,7 +122,7 @@ If dependency changes are included, also inspect the full `npm audit` output,
 review package-lock changes, and avoid `npm audit fix --force` without a
 compatibility review.
 
-## 5. Test design rules
+## 6. Test design rules
 
 - Keep accounting functions pure and deterministic.
 - Use exact decimal strings in financial fixtures.
