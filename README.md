@@ -75,12 +75,15 @@ The system emphasizes:
 
 The analytics distinguish current unrealized position performance from cash-flow activity. The transaction ledger alone is not a historical portfolio-valuation snapshot system.
 
-### Watchlist and alerts
+### Watchlist, alerts, and notifications
 
 - Maintain a user-owned watchlist of tracked assets.
-- Create and manage stored price-alert configurations.
+- Create, enable, disable, and delete user-owned price alerts.
+- Evaluate alerts only against successful upstream CoinGecko responses; cached and fallback quotes cannot trigger notifications.
+- Receive durable, owner-scoped in-app notifications when a threshold is crossed.
+- Optionally deliver alert emails through Resend, with a database outbox, stable event idempotency keys, and bounded retries.
 
-An alert configuration being stored does not, by itself, imply that a continuously running scheduler, email sender, or push-notification worker is deployed. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
+The scheduled worker uses QStash signed `POST` deliveries every five minutes; requests are verified against the raw body, canonical endpoint URL, and rotating signing keys. `CRON_SECRET` is retained for manual operations only. See the [deployment guide](docs/operations/deployment.md). Email delivery requires a verified Resend sender. Push notifications are not implemented. See [Capabilities and limitations](docs/product/capabilities-and-limitations.md).
 
 ### News
 
@@ -121,6 +124,7 @@ flowchart TD
     Next --> UI[Pages and React Components]
     Next --> Actions[Authenticated Server Actions]
     Next --> Routes[Public Market Route Handlers]
+    Next --> Cron[Protected Alert Cron Route]
     Actions --> Auth[Supabase session verification]
     Auth --> Domain[Portfolio and domain services]
     Domain --> Ledger[Decimal ledger and analytics]
@@ -137,9 +141,11 @@ flowchart TD
 ```
 
 The CoinGecko coordinator owns successful-response caching, same-key request
-deduplication, stale-data reuse, and a provider-wide 429 cooldown. The
-coordinator is process-local; it is not a distributed cache or cross-instance
-rate limiter.
+deduplication, stale-data reuse, and a provider-wide 429 cooldown. Fresh cache
+hits are marked `cached`; `live` means a successful upstream HTTP response
+was received for that request. Alert evaluation uses a separate strict mode
+that bypasses cache and fails closed during cooldown. The coordinator is
+process-local; it is not a distributed cache or cross-instance rate limiter.
 
 ### Main code areas
 
@@ -177,6 +183,7 @@ The current production build exposes these application routes:
 | `/news` | Aggregated cryptocurrency news |
 | `/watchlist` | User watchlist |
 | `/alerts` | Alert configuration management |
+| `/notifications` | Owner-scoped in-app notifications |
 | `/settings` | User settings |
 | `/onboarding` | Initial profile setup |
 | `/login` | Authentication entry |
@@ -186,7 +193,7 @@ The exact page composition and access behaviour are defined by the current sourc
 
 ## HTTP API
 
-The currently documented HTTP API is GET-only and provides public market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions.
+The public product HTTP API provides GET-only market/news information. Portfolio, profile, watchlist, alert, and holding mutations are implemented through authenticated Server Actions. The protected internal alert worker is a separate operational Route Handler at `/api/cron/alerts` (QStash signed POST for scheduling and Bearer-authenticated GET for manual invocation).
 
 Base URL for local development: `http://localhost:3000`.
 
@@ -239,12 +246,11 @@ Market endpoints use a normalized response envelope similar to:
 
 For the CoinGecko-backed routes, `meta.source` has three possible values:
 
-- `live`: a successful provider response returned within that endpoint's
-  freshness window. This may be a fresh in-memory response; it does not mean
-  a new upstream request was made for every browser request.
-- `cached`: a previously successful provider response reused after an
-  upstream failure or while the shared provider cooldown is active.
-  `fetchedAt` retains the original successful upstream retrieval time.
+- `live`: a successful upstream HTTP response fetched for this request.
+- `cached`: a previously successful response reused from the process cache,
+  either within the endpoint freshness window or after an upstream failure or
+  while the shared provider cooldown is active. `fetchedAt` retains the
+  original successful upstream retrieval time.
 - `fallback`: static sample data is returned because no acceptable successful
   response is available. Its `fetchedAt` is the fallback response generation
   time.
@@ -347,13 +353,14 @@ The application uses Supabase PostgreSQL with Drizzle ORM. The main application 
 | `holdings` | Current position projections |
 | `transactions` | BUY, SELL, and ADJUSTMENT ledger events |
 | `watchlist_items` | User-owned asset watchlist entries |
-| `alerts` | User-owned price-alert configurations |
+| `alerts` | User-owned price-alert configurations and trigger state |
+| `notifications` | User-owned in-app notifications and durable email outbox |
 
 Ownership is represented using the authenticated user ID and portfolio relationships. The schema also contains indexes, foreign keys, unique constraints, and Row-Level Security policies. The exact definitions are maintained in `src/db/schema.ts` and the versioned SQL files under `drizzle/`.
 
 **Important database boundary:** the server-side Drizzle connection uses a privileged database role that can bypass RLS. Therefore RLS is not the only authorization layer for application queries. Every user-facing privileged Drizzle query must explicitly scope records to the verified session's user ID.
 
-The database migration history currently includes `0005_transaction-adjustment-events` and `0006_transaction-total-precision` for the deterministic event sequence, transaction constraints, and scale-16 transaction totals.
+The database migration history includes `0005_transaction-adjustment-events` and `0006_transaction-total-precision`. M3 adds `0007_durable-alert-notifications` for alert evaluation state, durable notifications, the email outbox, and notification access controls. Migration `0007` is committed but must be applied to the target staging/production database before deploying the alert worker.
 
 Detailed references:
 
@@ -416,6 +423,18 @@ DATABASE_URL=
 # Optional CoinGecko configuration
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_DEMO_API_KEY=
+
+# Optional manual alert-worker authentication
+CRON_SECRET=
+
+# QStash scheduled POST verification
+QSTASH_CURRENT_SIGNING_KEY=
+QSTASH_NEXT_SIGNING_KEY=
+QSTASH_ENDPOINT_URL=https://<staging-host>/api/cron/alerts
+
+# Optional Resend email delivery
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
 ```
 
 Use the values from the intended Supabase project. `DATABASE_URL` and provider credentials are server-only values. Do not prefix them with `NEXT_PUBLIC_`.
@@ -439,7 +458,7 @@ Open `http://localhost:3000` in a browser. Complete signup and onboarding to cre
 | `npm run start` | Start the production server after a successful build |
 | `npm run lint` | Run the configured ESLint command |
 | `npx tsc --noEmit` | Run TypeScript type checking |
-| `npm test` | Run ledger unit and analytics regression tests |
+| `npm test` | Run ledger, analytics, market-data, alert, environment, and migration-metadata regression tests |
 | `npm run test:db` | Run PostgreSQL-backed ledger integration tests |
 | `npm audit --omit=dev` | Audit production dependencies |
 
@@ -521,10 +540,10 @@ The following boundaries should be understood when interpreting application outp
 - The current transaction ledger supports weighted-average cost, not tax-lot accounting such as FIFO or specific identification.
 - Transaction records alone do not provide historical daily portfolio valuations. That requires stored position and/or price snapshots.
 - The project is not a wallet, exchange, broker, or trade-execution platform.
-- Stored alert configurations do not imply that a continuously running evaluation or notification-delivery worker is deployed.
+- The scheduled worker and email sender require deployment configuration, a compatible cron schedule, an applied database migration, and server-side secrets.
 - Multiple portfolio records are represented in the schema, but confirm current UI/action selection behaviour before assuming a full multi-portfolio switching workflow.
 
-Potential future directions include historical portfolio snapshots, CSV import/export, exchange read-only synchronization, tax-lot reporting, and scheduled notification delivery. These should be treated as future work until implemented, tested, and documented.
+Potential future directions include historical portfolio snapshots, CSV import/export, exchange read-only synchronization, tax-lot reporting, and push notifications. These should be treated as future work until implemented, tested, and documented.
 
 ## Documentation
 

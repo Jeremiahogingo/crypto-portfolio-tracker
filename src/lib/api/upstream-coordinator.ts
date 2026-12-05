@@ -232,7 +232,8 @@ export class UpstreamRequestCoordinator {
     key: string,
     freshForMs: number,
     maxStaleForMs: number,
-    fetcher: () => Promise<T>
+    fetcher: () => Promise<T>,
+    options: { requireUpstream?: boolean } = {}
   ): Promise<CoordinatedResponse<T>> {
     if (!key.trim()) {
       throw new Error("An upstream request key is required.");
@@ -253,33 +254,35 @@ export class UpstreamRequestCoordinator {
     const existingEntry = this.cache.get(key);
 
     // Fresh successful data does not need another provider request.
-    if (existingEntry) {
+    if (!options.requireUpstream && existingEntry) {
       const age = Math.max(
         0,
         currentTime - existingEntry.fetchedAtMs
       );
 
       if (age <= freshForMs) {
-        return this.toResponse<T>(existingEntry, "live");
+        return this.toResponse<T>(existingEntry, "cached");
       }
     }
 
-    // Share an already-running request for the same key.
-    const pending = this.inFlight.get(key);
+    // Strict requests must never join a normal request: that request may
+    // legitimately return a cached response after an upstream failure.
+    const inFlightKey = `${options.requireUpstream ? "strict" : "normal"}:${key}`;
+
+    // Share an already-running request of the same freshness class.
+    const pending = this.inFlight.get(inFlightKey);
 
     if (pending) {
       return pending as Promise<CoordinatedResponse<T>>;
     }
 
-    const staleEntry = this.getUsableCache(
-      key,
-      maxStaleForMs,
-      currentTime
-    );
+    const staleEntry = options.requireUpstream
+      ? undefined
+      : this.getUsableCache(key, maxStaleForMs, currentTime);
 
     // Do not make any new provider request during the shared cooldown.
     if (currentTime < this.cooldownUntil) {
-      if (staleEntry) {
+      if (!options.requireUpstream && staleEntry) {
         return this.toResponse<T>(staleEntry, "cached");
       }
 
@@ -326,11 +329,9 @@ export class UpstreamRequestCoordinator {
           }
 
           // Re-check the cache after the failed request.
-          const fallbackEntry = this.getUsableCache(
-            key,
-            maxStaleForMs,
-            this.now()
-          );
+          const fallbackEntry = options.requireUpstream
+            ? undefined
+            : this.getUsableCache(key, maxStaleForMs, this.now());
 
           if (fallbackEntry) {
             return this.toResponse<T>(
@@ -347,14 +348,14 @@ export class UpstreamRequestCoordinator {
     const trackedOperation =
       operation as Promise<CoordinatedResponse<unknown>>;
 
-    this.inFlight.set(key, trackedOperation);
+    this.inFlight.set(inFlightKey, trackedOperation);
 
     try {
       return await operation;
     } finally {
       // Do not accidentally remove a newer operation.
-      if (this.inFlight.get(key) === trackedOperation) {
-        this.inFlight.delete(key);
+      if (this.inFlight.get(inFlightKey) === trackedOperation) {
+        this.inFlight.delete(inFlightKey);
       }
     }
   }

@@ -16,6 +16,7 @@ select a resource but do not prove permission to access it.
 | Transaction | `transactions.user_id` | `id/portfolio_id/coin_id` as relevant AND `user_id = authenticatedUserId` | Portfolio/user consistency FK |
 | Watchlist item | `watchlist_items.user_id` | `coin_id` or row ID AND `user_id = authenticatedUserId` | `user_id` references auth user |
 | Alert | `alerts.user_id` | alert ID AND `user_id = authenticatedUserId` | `user_id` references auth user |
+| Notification | `notifications.user_id` | notification ID AND `user_id = authenticatedUserId` | `user_id` references auth user; authenticated DB role has SELECT-only privilege and owner RLS policy |
 
 ## 3. Operation requirements
 
@@ -29,6 +30,8 @@ select a resource but do not prove permission to access it.
 | Delete transaction | Initial event lookup; portfolio lock; re-read; owner-scoped delete; replay |
 | Add/remove watchlist item | Owner ID from session; unique `(user_id, coin_id)` constraint handles duplicates |
 | Create/update/delete alert | Owner ID from session in all read/mutation predicates |
+| Read notifications | Verified session; notification query always filters by session user ID |
+| Mark notification read | Verified session; update matches notification ID, session user ID, and unread state |
 
 ## 4. Privileged Drizzle requirements
 

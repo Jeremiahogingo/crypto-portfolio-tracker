@@ -219,8 +219,8 @@ export default function CreateAlertModal({
           />
 
           <p className="mt-1 text-xs text-secondary">
-            The target status is evaluated from a verified live market quote.
-            Alerts do not currently deliver email or push notifications.
+            When your target is crossed using a verified live market quote,
+            an in-app notification is created and an email is queued for delivery.
           </p>
         </div>
 

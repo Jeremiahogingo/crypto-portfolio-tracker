@@ -24,6 +24,12 @@ export interface ServerEnvironmentInput {
   databaseUrl?: string;
   coinGeckoBaseUrl?: string;
   coinGeckoDemoApiKey?: string;
+  resendApiKey?: string;
+  resendFromEmail?: string;
+  alertsCronSecret?: string;
+  qstashCurrentSigningKey?: string;
+  qstashNextSigningKey?: string;
+  qstashEndpointUrl?: string;
   nodeEnv?: string;
 }
 
@@ -31,6 +37,12 @@ export interface ServerEnvironment {
   databaseUrl: string;
   coinGeckoBaseUrl: string;
   coinGeckoDemoApiKey?: string;
+  resendApiKey?: string;
+  resendFromEmail?: string;
+  alertsCronSecret?: string;
+  qstashCurrentSigningKey?: string;
+  qstashNextSigningKey?: string;
+  qstashEndpointUrl?: string;
 }
 
 const DEFAULT_COINGECKO_BASE_URL =
@@ -228,9 +240,73 @@ export function parseServerEnvironment(
     );
   }
 
+  const resendApiKey = input.resendApiKey?.trim() || undefined;
+  const resendFromEmail = input.resendFromEmail?.trim() || undefined;
+  const alertsCronSecret = input.alertsCronSecret?.trim() || undefined;
+  const qstashCurrentSigningKey = input.qstashCurrentSigningKey?.trim() || undefined;
+  const qstashNextSigningKey = input.qstashNextSigningKey?.trim() || undefined;
+  const configuredQstashEndpoint = input.qstashEndpointUrl?.trim();
+  const qstashEndpointUrl = configuredQstashEndpoint
+    ? normalizeServiceUrl(parseServiceUrl(
+        configuredQstashEndpoint,
+        "QSTASH_ENDPOINT_URL",
+        input.nodeEnv
+      ))
+    : undefined;
+
+  if (Boolean(qstashCurrentSigningKey) !== Boolean(qstashNextSigningKey)) {
+    throw new Error(
+      "Environment configuration error: QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY must be configured together."
+    );
+  }
+
+  if (qstashCurrentSigningKey && !qstashEndpointUrl) {
+    throw new Error(
+      "Environment configuration error: QSTASH_ENDPOINT_URL is required when QStash signing keys are configured."
+    );
+  }
+
+  if (qstashEndpointUrl && !qstashCurrentSigningKey) {
+    throw new Error(
+      "Environment configuration error: QStASH signing keys are required when QSTASH_ENDPOINT_URL is configured."
+    );
+  }
+
+  if (qstashEndpointUrl && new URL(qstashEndpointUrl).pathname !== "/api/cron/alerts") {
+    throw new Error(
+      "Environment configuration error: QSTASH_ENDPOINT_URL must target /api/cron/alerts."
+    );
+  }
+
+  if (resendApiKey && !resendFromEmail) {
+    throw new Error(
+      "Environment configuration error: RESEND_FROM_EMAIL is required when RESEND_API_KEY is configured."
+    );
+  }
+
+  if (
+    resendFromEmail &&
+    (resendFromEmail.length > 320 || /[\r\n]/.test(resendFromEmail))
+  ) {
+    throw new Error(
+      "Environment configuration error: RESEND_FROM_EMAIL is invalid."
+    );
+  }
+  if (alertsCronSecret && alertsCronSecret.length < 32) {
+    throw new Error(
+      "Environment configuration error: CRON_SECRET must contain at least 32 characters."
+    );
+  }
+
   return {
     databaseUrl,
     coinGeckoBaseUrl,
     coinGeckoDemoApiKey: normalizedApiKey || undefined,
+    resendApiKey,
+    resendFromEmail,
+    alertsCronSecret,
+    qstashCurrentSigningKey,
+    qstashNextSigningKey,
+    qstashEndpointUrl,
   };
 }

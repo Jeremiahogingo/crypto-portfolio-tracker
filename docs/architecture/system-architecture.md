@@ -21,6 +21,7 @@ flowchart TB
   N --> P[Pages and React Components]
   N --> SA[Server Actions]
   N --> RH[Route Handlers]
+  N --> CRON[Protected alert worker]
   P --> Q[TanStack Query / UI state]
   SA --> AUTH[Supabase SSR Auth / getCurrentUser]
   RH --> MARKET[Market API services]
@@ -30,9 +31,14 @@ flowchart TB
   DB --> PG[(Supabase PostgreSQL)]
   MARKET --> CG[CoinGecko]
   MARKET --> RSS[RSS / Atom publishers]
-  CG --> CACHE[Next.js fetch and route cache]
+  CG --> CACHE[Process-local market cache]
   RSS --> CACHE
   CACHE --> RH
+  CRON --> EVAL[Strict live-price alert evaluator]
+  EVAL --> CG
+  EVAL --> DB
+  EVAL --> OUTBOX[Notification and email outbox]
+  OUTBOX --> RESEND[Resend]
 ```
 
 The diagram shows logical responsibilities, not a deployment topology. In
@@ -93,7 +99,9 @@ session. See [RLS and privileges](../database/rls-and-privileges.md).
 
 Market-data calls are made server-side. The CoinGecko adapter centralizes the
 base URL, optional Demo API key, upstream request construction, caching, and
-error normalization. Route Handlers normalize provider responses into the
+error normalization. Fresh cache hits are labelled `cached`; `live` identifies
+a successful upstream HTTP response for the current request. The alert worker
+uses strict upstream-only requests and does not trigger from cache/fallback data. Route Handlers normalize provider responses into the
 application's market types. The RSS aggregator fetches multiple feeds,
 normalizes RSS/Atom entries, removes duplicate article URLs, and sorts the
 combined feed.
@@ -137,7 +145,12 @@ the transaction. See [Ledger accounting](../database/ledger-accounting.md).
 
 ## 7. Current boundaries and non-goals
 
-The current application does not document a separate microservice tier, a
+Alert evaluation and email delivery run in a protected scheduled Route Handler.
+Trigger state and in-app notification insertion are transactional. Email uses
+a durable notification outbox with a bounded Resend idempotency/retry window.
+The worker is not a separate microservice tier.
+
+The current application does not document a
 public REST API for portfolio mutations, exchange trade execution, wallet key
 custody, or a durable historical portfolio-snapshot service. Future additions
 must be reflected in this architecture after they exist in code and have tests.

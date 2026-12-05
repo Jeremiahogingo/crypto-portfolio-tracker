@@ -237,3 +237,94 @@ test("server environment rejects an excessively long CoinGecko API key", () => {
     /exceeds the supported length/
   );
 });
+
+
+test("server environment trims and accepts a sufficiently long alert cron secret", () => {
+  const secret = "a".repeat(48);
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    alertsCronSecret: `  ${secret}  `,
+    nodeEnv: "production",
+  });
+
+  assert.equal(result.alertsCronSecret, secret);
+});
+
+test("server environment rejects a short alert cron secret", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      alertsCronSecret: "too-short",
+      nodeEnv: "production",
+    }),
+    /CRON_SECRET must contain at least 32 characters/
+  );
+});
+
+test("server environment accepts a Resend sender with a display name", () => {
+  const sender =
+    "Crypto Portfolio Tracker <onboarding@resend.dev>";
+
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    resendApiKey: "re_test_key",
+    resendFromEmail: sender,
+    nodeEnv: "development",
+  });
+
+  assert.equal(result.resendFromEmail, sender);
+});
+
+test("server environment rejects Resend sender values containing line breaks", () => {
+  assert.throws(
+    () =>
+      parseServerEnvironment({
+        databaseUrl: "postgresql://user:password@db.example.com/postgres",
+        resendApiKey: "re_test_key",
+        resendFromEmail:
+          "alerts@example.com\r\nBcc:attacker@example.com",
+        nodeEnv: "development",
+      }),
+    /RESEND_FROM_EMAIL is invalid/
+  );
+});
+
+
+test("server environment accepts QStash signing keys with the canonical endpoint", () => {
+  const result = parseServerEnvironment({
+    databaseUrl: "postgresql://user:password@db.example.com/postgres",
+    qstashCurrentSigningKey: "current-qstash-signing-key",
+    qstashNextSigningKey: "next-qstash-signing-key",
+    qstashEndpointUrl: "https://staging.example.com/api/cron/alerts",
+    nodeEnv: "production",
+  });
+
+  assert.equal(result.qstashCurrentSigningKey, "current-qstash-signing-key");
+  assert.equal(result.qstashNextSigningKey, "next-qstash-signing-key");
+  assert.equal(result.qstashEndpointUrl, "https://staging.example.com/api/cron/alerts");
+});
+
+test("server environment requires the canonical endpoint when QStash keys are configured", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      qstashCurrentSigningKey: "current-qstash-signing-key",
+      qstashNextSigningKey: "next-qstash-signing-key",
+      nodeEnv: "production",
+    }),
+    /QSTASH_ENDPOINT_URL is required/
+  );
+});
+
+test("server environment rejects an incorrect QStash endpoint path", () => {
+  assert.throws(
+    () => parseServerEnvironment({
+      databaseUrl: "postgresql://user:password@db.example.com/postgres",
+      qstashCurrentSigningKey: "current-qstash-signing-key",
+      qstashNextSigningKey: "next-qstash-signing-key",
+      qstashEndpointUrl: "https://staging.example.com/api/cron/other",
+      nodeEnv: "production",
+    }),
+    /must target \/api\/cron\/alerts/
+  );
+});
