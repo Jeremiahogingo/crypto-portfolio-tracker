@@ -245,9 +245,10 @@ transactionally, and then drains up to 20 pending Resend email outbox records.
 `GET` is reserved for authenticated manual invocation.
 
 Scheduled requests use `POST` and QStash's `Upstash-Signature`
-JWT. The handler validates the signature and both rotating signing keys,
-the issuer, exact `QSTASH_ENDPOINT_URL`, expiry/not-before timestamps,
-delivery ID, and raw request-body hash. Set
+JWT. The handler validates the HMAC-SHA256 signature and both rotating
+signing keys, the issuer, exact `QSTASH_ENDPOINT_URL`, expiry/not-before
+timestamps, and raw request-body hash. It does not require optional JWT
+header/type or `iat`/`jti` claims. Set
 `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, and
 `QSTASH_ENDPOINT_URL` in the server-only environment.
 
