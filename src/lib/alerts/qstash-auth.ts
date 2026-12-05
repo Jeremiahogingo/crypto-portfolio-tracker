@@ -83,7 +83,7 @@ export function isValidQStashSignature(
     return false;
   }
 
-  if (header.alg !== "HS256" || header.typ !== "JWT") return false;
+  if (header.alg !== "HS256") return false;
   if (
     claims.iss !== "Upstash"
     || claims.sub !== input.url
