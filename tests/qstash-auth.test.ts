@@ -15,13 +15,13 @@ function createSignature(input: {
   url?: string;
   claims?: Record<string, unknown>;
   nowSeconds?: number;
+  includeTyp?: boolean;
 } = {}): string {
   const nowSeconds = input.nowSeconds ?? 1_800_000_000;
   const body = input.body ?? requestBody;
-  const header = Buffer.from(JSON.stringify({
-    alg: "HS256",
-    typ: "JWT",
-  })).toString("base64url");
+  const headerValue: Record<string, string> = { alg: "HS256" };
+  if (input.includeTyp !== false) headerValue.typ = "JWT";
+  const header = Buffer.from(JSON.stringify(headerValue)).toString("base64url");
   const claims = Buffer.from(JSON.stringify({
     iss: "Upstash",
     sub: input.url ?? requestUrl,
@@ -57,6 +57,10 @@ function verify(signature: string | null, overrides: {
 
 test("accepts a valid QStash request signed by the current key", () => {
   assert.equal(verify(createSignature()), true);
+});
+
+test("accepts a valid QStash JWT without an optional typ header", () => {
+  assert.equal(verify(createSignature({ includeTyp: false })), true);
 });
 
 test("accepts a valid QStash request signed by the next key during rotation", () => {
