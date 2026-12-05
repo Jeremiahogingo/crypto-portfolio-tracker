@@ -65,6 +65,50 @@ Production custom endpoints must use HTTPS.
 `COINGECKO_DEMO_API_KEY` is optional. When configured, it is sent only
 from the server-side API client.
 
+### M3 preview deployment
+
+Deploy the M3 pull-request branch `feature/m3-alert-delivery` as a Vercel
+**Preview** deployment. The production branch is `main`; a deployment log
+showing `Branch: main` is a production-branch deployment, not the feature
+preview required for M3 staging verification.
+
+In Vercel Project Settings → Environment Variables, add the following
+variables with the **Preview** environment selected and the Git branch scoped
+to `feature/m3-alert-delivery`:
+
+| Variable | Value source |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection URL for the dedicated staging Supabase project |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL of that same staging Supabase project |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key from that same staging Supabase project |
+
+All three must point to the same staging project. Do not use the production
+database or production Supabase public credentials for this preview. Do not
+use the placeholder CI database URL; it exists only for GitHub's build job.
+
+The Next.js build evaluates server and public environment validation while
+collecting API route configuration. Consequently, `DATABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_ANON_KEY` must be set
+before the Preview build starts, even though the worker is not invoked during
+the build.
+
+After Vercel creates the branch preview URL, set these additional Preview
+variables for the same branch:
+
+- `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY` from the
+  same QStash region/account.
+- `QSTASH_ENDPOINT_URL` to the exact HTTPS branch-preview URL followed by
+  `/api/cron/alerts`.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` if real email delivery is part
+  of the staging smoke test.
+
+The QStash endpoint URL is validated during build, so redeploy after adding
+these variables. Environment-variable edits apply to new deployments only;
+they do not update an already-created Preview deployment.
+
+Do not add a production QStash schedule or promote the Preview deployment
+until the staging smoke tests have passed.
+
 ### Privileged Supabase access
 
 The application currently does not require `SUPABASE_SERVICE_ROLE_KEY`.
