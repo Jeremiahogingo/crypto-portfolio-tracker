@@ -93,28 +93,44 @@ async function main(): Promise<void> {
     new URL("../drizzle/0007_durable-alert-notifications.sql", import.meta.url),
     "utf8"
   );
-  const migrationHash = createHash("sha256").update(migrationSql).digest("hex");
+  const journal = JSON.parse(await readFile(
+    new URL("../drizzle/meta/_journal.json", import.meta.url),
+    "utf8"
+  )) as { entries: Array<{ tag: string; when: number }> };
+  const migrationEntry = journal.entries.find(
+    (entry) => entry.tag === "0007_durable-alert-notifications"
+  );
+  assert.ok(migrationEntry, "Migration 0007 must exist in the Drizzle journal.");
+
+  // Drizzle hashes the raw migration-file bytes. The developer environment is
+  // Windows, where core.autocrlf may have produced CRLF at migration time.
+  // Accept only the same SQL content with LF or CRLF line endings.
+  const normalizedSql = migrationSql.replace(/\\r\\n/g, "\\n");
+  const migrationHashes = [
+    createHash("sha256").update(normalizedSql).digest("hex"),
+    createHash("sha256").update(normalizedSql.replace(/\\n/g, "\\r\\n")).digest("hex"),
+  ];
   const migrationHistory = await client`
     SELECT hash, created_at
     FROM drizzle.__drizzle_migrations
+    WHERE created_at = ${migrationEntry.when}
     ORDER BY created_at DESC
-    LIMIT 12
   `;
   const appliedMigration = migrationHistory.some(
-    (row) => row.hash === migrationHash
+    (row) => migrationHashes.includes(row.hash)
   );
   console.log(
-    "[M3 DB] Expected migration 0007 SHA-256:",
-    migrationHash
+    "[M3 DB] Expected migration 0007 SHA-256 (LF/CRLF):",
+    migrationHashes
   );
   console.log(
-    "[M3 DB] Latest Drizzle migration ledger rows:",
+    "[M3 DB] Drizzle ledger rows at migration 0007 timestamp:",
     migrationHistory
   );
   assert.equal(
     appliedMigration,
     true,
-    "Migration 0007 SQL is present in the schema, but its exact hash is missing from drizzle.__drizzle_migrations. Inspect the ledger rows before choosing a repair; do not insert a hash manually."
+    "Migration 0007 must have a Drizzle ledger entry at its journal timestamp with the exact LF or CRLF SQL hash. Do not insert a hash manually."
   );
   console.log("PASS: migration 0007 is recorded in the Drizzle migration ledger.");
 
