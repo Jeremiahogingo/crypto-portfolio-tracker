@@ -80,7 +80,10 @@ async function readNotification(id: string) {
 }
 
 async function main(): Promise<void> {
-  const users = await client`
+  let closeApplicationDb: (() => Promise<void>) | undefined;
+
+  try {
+    const users = await client`
     SELECT id FROM auth.users WHERE id IN (${testUserAId}::uuid, ${testUserBId}::uuid)
   `;
   assert.equal(users.length, 2, "Both test users must exist in auth.users.");
@@ -104,11 +107,13 @@ async function main(): Promise<void> {
   );
   console.log("PASS: migration 0007 is recorded in the Drizzle migration ledger.");
 
-  const { evaluateEnabledAlerts, deliverPendingAlertEmails } =
-    await import("../src/lib/alerts/processor");
-  const { ResendDeliveryError } = await import("../src/lib/alerts/email");
+    const { db } = await import("../src/lib/db");
+    closeApplicationDb = () => db.$client.end({ timeout: 5 });
 
-  try {
+    const { evaluateEnabledAlerts, deliverPendingAlertEmails } =
+      await import("../src/lib/alerts/processor");
+    const { ResendDeliveryError } = await import("../src/lib/alerts/email");
+
     console.log("\n[M3 DB] Concurrent alert evaluation");
     const concurrentAlertId = await createAlert();
     const marketFetcher = async () => ({
@@ -279,13 +284,15 @@ async function main(): Promise<void> {
 
     console.log("\nM3 DATABASE ACCEPTANCE TESTS PASSED.");
   } finally {
-    // Clean by this run's unique coin ID, including a notification inserted by
-    // the processor immediately before an assertion failed.
-    await client`DELETE FROM public.notifications WHERE coin_id = ${coinId}`;
-    await client`DELETE FROM public.alerts WHERE coin_id = ${coinId}`;
-    await client.end();
-    const { db } = await import("../src/lib/db");
-    await db.$client.end({ timeout: 5 });
+    // Cleanup may fail when migration/schema validation fails. Close both
+    // pools regardless so CI exits with the original actionable error.
+    try {
+      await client`DELETE FROM public.notifications WHERE coin_id = ${coinId}`;
+      await client`DELETE FROM public.alerts WHERE coin_id = ${coinId}`;
+    } finally {
+      await client.end();
+      await closeApplicationDb?.();
+    }
   }
 }
 
