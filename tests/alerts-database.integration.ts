@@ -1,6 +1,7 @@
 import { loadEnvConfig } from "@next/env";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 
 loadEnvConfig(process.cwd());
@@ -83,6 +84,25 @@ async function main(): Promise<void> {
     SELECT id FROM auth.users WHERE id IN (${testUserAId}::uuid, ${testUserBId}::uuid)
   `;
   assert.equal(users.length, 2, "Both test users must exist in auth.users.");
+
+  console.log("\\n[M3 DB] Migration 0007 application record");
+  const migrationSql = await readFile(
+    new URL("../drizzle/0007_durable-alert-notifications.sql", import.meta.url),
+    "utf8"
+  );
+  const migrationHash = createHash("sha256").update(migrationSql).digest("hex");
+  const appliedMigration = await client`
+    SELECT hash
+    FROM drizzle.__drizzle_migrations
+    WHERE hash = ${migrationHash}
+    LIMIT 1
+  `;
+  assert.equal(
+    appliedMigration.length,
+    1,
+    "Migration 0007 must be recorded in drizzle.__drizzle_migrations on the target database."
+  );
+  console.log("PASS: migration 0007 is recorded in the Drizzle migration ledger.");
 
   const { evaluateEnabledAlerts, deliverPendingAlertEmails } =
     await import("../src/lib/alerts/processor");
