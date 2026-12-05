@@ -136,8 +136,9 @@ environment variables:
 
 Configure both signing keys together. The endpoint URL must use HTTPS and
 must not contain query parameters. Requests are accepted only when the
-QStash JWT signature, issuer, destination URL, expiry, not-before time,
-delivery identifier, and SHA-256 hash of the raw request body are valid.
+QStash JWT HMAC-SHA256 signature, issuer, destination URL, expiry,
+not-before time, and SHA-256 hash of the raw request body are valid.
+Optional JWT `typ`, `iat`, and `jti` claims are not required by the receiver.
 Both keys are accepted during key rotation.
 
 Create one schedule from the QStash Console or with its schedule
