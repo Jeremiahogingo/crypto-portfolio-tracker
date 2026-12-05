@@ -105,10 +105,10 @@ async function main(): Promise<void> {
   // Drizzle hashes the raw migration-file bytes. The developer environment is
   // Windows, where core.autocrlf may have produced CRLF at migration time.
   // Accept only the same SQL content with LF or CRLF line endings.
-  const normalizedSql = migrationSql.replace(/\\r\\n/g, "\\n");
+  const normalizedSql = migrationSql.replace(/\r\n/g, "\n");
   const migrationHashes = [
     createHash("sha256").update(normalizedSql).digest("hex"),
-    createHash("sha256").update(normalizedSql.replace(/\\n/g, "\\r\\n")).digest("hex"),
+    createHash("sha256").update(normalizedSql.replace(/\n/g, "\r\n")).digest("hex"),
   ];
   const migrationHistory = await client`
     SELECT hash, created_at
