@@ -94,16 +94,27 @@ async function main(): Promise<void> {
     "utf8"
   );
   const migrationHash = createHash("sha256").update(migrationSql).digest("hex");
-  const appliedMigration = await client`
-    SELECT hash
+  const migrationHistory = await client`
+    SELECT hash, created_at
     FROM drizzle.__drizzle_migrations
-    WHERE hash = ${migrationHash}
-    LIMIT 1
+    ORDER BY created_at DESC
+    LIMIT 12
   `;
+  const appliedMigration = migrationHistory.some(
+    (row) => row.hash === migrationHash
+  );
+  console.log(
+    "[M3 DB] Expected migration 0007 SHA-256:",
+    migrationHash
+  );
+  console.log(
+    "[M3 DB] Latest Drizzle migration ledger rows:",
+    migrationHistory
+  );
   assert.equal(
-    appliedMigration.length,
-    1,
-    "Migration 0007 must be recorded in drizzle.__drizzle_migrations on the target database."
+    appliedMigration,
+    true,
+    "Migration 0007 SQL is present in the schema, but its exact hash is missing from drizzle.__drizzle_migrations. Inspect the ledger rows before choosing a repair; do not insert a hash manually."
   );
   console.log("PASS: migration 0007 is recorded in the Drizzle migration ledger.");
 
