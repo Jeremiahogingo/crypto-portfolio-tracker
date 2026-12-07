@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverEnv } from "@/lib/env/server";
 import { isValidCronAuthorization } from "@/lib/alerts/cron-auth";
-import { isValidQStashSignature } from "@/lib/alerts/qstash-auth";
+import { verifyQStashSignature } from "@/lib/alerts/qstash-auth";
 import { deliverPendingAlertEmails, evaluateEnabledAlerts } from "@/lib/alerts/processor";
 
 export const dynamic = "force-dynamic";
@@ -112,13 +112,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (signature) {
     const body = await request.text();
-    authenticated = isValidQStashSignature({
+    const verification = await verifyQStashSignature({
       signature,
       body,
-      url: serverEnv.qstashEndpointUrl ?? request.url,
+      // Do not use request.url here: Vercel/proxy URLs can differ from the
+      // exact public URL that QStash signed as the JWT subject.
+      url: serverEnv.qstashEndpointUrl ?? "",
       currentSigningKey: serverEnv.qstashCurrentSigningKey,
       nextSigningKey: serverEnv.qstashNextSigningKey,
     });
+
+    authenticated = verification.valid;
+
+    if (!verification.valid) {
+      // Log only a reason code and configuration-presence flags.
+      // Never log the signature, signing keys, request body, or bypass secret.
+      console.warn("[cron/alerts] QStash signature rejected", {
+        reason: verification.reason,
+        endpointConfigured: Boolean(serverEnv.qstashEndpointUrl),
+        currentSigningKeyConfigured: Boolean(serverEnv.qstashCurrentSigningKey),
+        nextSigningKeyConfigured: Boolean(serverEnv.qstashNextSigningKey),
+      });
+    }
   } else {
     authenticated = isValidCronAuthorization(
       request.headers.get("authorization"),

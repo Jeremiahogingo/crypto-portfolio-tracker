@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import test from "node:test";
 
-import { isValidQStashSignature } from "../src/lib/alerts/qstash-auth";
+import { verifyQStashSignature } from "../src/lib/alerts/qstash-auth";
 
 const currentSigningKey = "current-test-signing-key-with-sufficient-entropy";
 const nextSigningKey = "next-test-signing-key-with-sufficient-entropy";
@@ -17,10 +17,11 @@ function createSignature(input: {
   nowSeconds?: number;
   includeTyp?: boolean;
 } = {}): string {
-  const nowSeconds = input.nowSeconds ?? 1_800_000_000;
+  const nowSeconds = input.nowSeconds ?? Math.floor(Date.now() / 1_000);
   const body = input.body ?? requestBody;
   const headerValue: Record<string, string> = { alg: "HS256" };
   if (input.includeTyp !== false) headerValue.typ = "JWT";
+
   const header = Buffer.from(JSON.stringify(headerValue)).toString("base64url");
   const claims = Buffer.from(JSON.stringify({
     iss: "Upstash",
@@ -32,6 +33,7 @@ function createSignature(input: {
     body: createHash("sha256").update(body).digest("base64url"),
     ...input.claims,
   })).toString("base64url");
+
   const signingInput = `${header}.${claims}`;
   const signature = createHmac("sha256", input.key ?? currentSigningKey)
     .update(signingInput)
@@ -44,91 +46,127 @@ function verify(signature: string | null, overrides: {
   body?: string;
   url?: string;
   nowMs?: number;
-} = {}): boolean {
-  return isValidQStashSignature({
+  currentSigningKey?: string;
+  nextSigningKey?: string;
+} = {}) {
+  return verifyQStashSignature({
     signature,
     body: overrides.body ?? requestBody,
     url: overrides.url ?? requestUrl,
-    currentSigningKey,
-    nextSigningKey,
-    nowMs: overrides.nowMs ?? 1_800_000_000_000,
+    currentSigningKey: overrides.currentSigningKey ?? currentSigningKey,
+    nextSigningKey: overrides.nextSigningKey ?? nextSigningKey,
+    nowMs: overrides.nowMs ?? Date.now(),
   });
 }
 
-test("accepts a valid QStash request signed by the current key", () => {
-  assert.equal(verify(createSignature()), true);
+test("accepts a valid QStash request signed by the current key", async () => {
+  assert.deepEqual(await verify(createSignature()), { valid: true });
 });
 
-test("accepts a valid QStash JWT without an optional typ header", () => {
-  assert.equal(verify(createSignature({ includeTyp: false })), true);
-});
-
-test("accepts a valid QStash request signed by the next key during rotation", () => {
-  assert.equal(verify(createSignature({ key: nextSigningKey })), true);
-});
-
-test("rejects missing, malformed, or oversized signatures", () => {
-  assert.equal(verify(null), false);
-  assert.equal(verify("not-a-jwt"), false);
-  assert.equal(verify("a".repeat(8_193)), false);
-});
-
-test("rejects a request whose body has been changed", () => {
-  assert.equal(
-    verify(createSignature(), { body: "tampered" }),
-    false
+test("accepts a valid QStash JWT without an optional typ header", async () => {
+  assert.deepEqual(
+    await verify(createSignature({ includeTyp: false })),
+    { valid: true }
   );
 });
 
-test("rejects a request sent to a different endpoint URL", () => {
-  assert.equal(
-    verify(createSignature(), { url: "https://attacker.example/api/cron/alerts" }),
-    false
+test("accepts a valid QStash request signed by the next key during rotation", async () => {
+  assert.deepEqual(
+    await verify(createSignature({ key: nextSigningKey })),
+    { valid: true }
   );
 });
 
-test("rejects an expired signature", () => {
-  const nowSeconds = 1_800_000_000;
+test("rejects missing, malformed, or oversized signatures with explicit reasons", async () => {
+  assert.deepEqual(await verify(null), {
+    valid: false,
+    reason: "missing-signature",
+  });
+  assert.deepEqual(await verify("not-a-jwt"), {
+    valid: false,
+    reason: "malformed-jwt",
+  });
+  assert.deepEqual(await verify("a".repeat(8_193)), {
+    valid: false,
+    reason: "signature-too-large",
+  });
+});
+
+test("rejects an invalid signature", async () => {
+  const signature = createSignature();
+  const tampered = `${signature.slice(0, -1)}${signature.endsWith("a") ? "b" : "a"}`;
+
+  assert.deepEqual(await verify(tampered), {
+    valid: false,
+    reason: "invalid-signature",
+  });
+});
+
+test("rejects a request whose body has been changed", async () => {
+  assert.deepEqual(
+    await verify(createSignature(), { body: "tampered" }),
+    { valid: false, reason: "body-hash-mismatch" }
+  );
+});
+
+test("rejects a request sent to a different endpoint URL", async () => {
+  assert.deepEqual(
+    await verify(createSignature(), {
+      url: "https://attacker.example/api/cron/alerts",
+    }),
+    { valid: false, reason: "destination-mismatch" }
+  );
+});
+
+test("rejects an expired signature", async () => {
+  const nowSeconds = Math.floor(Date.now() / 1_000);
   const signature = createSignature({
     nowSeconds: nowSeconds - 301,
     claims: { exp: nowSeconds - 1 },
   });
 
-  assert.equal(verify(signature, { nowMs: nowSeconds * 1_000 }), false);
+  assert.deepEqual(
+    await verify(signature, { nowMs: nowSeconds * 1_000 }),
+    { valid: false, reason: "expired" }
+  );
 });
 
-test("rejects a signature that is not yet valid", () => {
-  const nowSeconds = 1_800_000_000;
+test("rejects a signature that is not yet valid", async () => {
+  const nowSeconds = Math.floor(Date.now() / 1_000);
   const signature = createSignature({
     nowSeconds,
     claims: { nbf: nowSeconds + 30 },
   });
 
-  assert.equal(verify(signature, { nowMs: nowSeconds * 1_000 }), false);
+  assert.deepEqual(
+    await verify(signature, { nowMs: nowSeconds * 1_000 }),
+    { valid: false, reason: "not-yet-valid" }
+  );
 });
 
-test("does not require optional iat and jti claims beyond QStash receiver checks", () => {
+test("does not require optional iat and jti claims", async () => {
   const signature = createSignature({
     claims: { iat: undefined, jti: undefined },
   });
-  assert.equal(verify(signature), true);
+
+  assert.deepEqual(await verify(signature), { valid: true });
 });
 
-test("accepts a QStash token without an optional delivery identifier claim", () => {
-  assert.equal(
-    verify(createSignature({ claims: { jti: "" } })),
-    true
+test("accepts a QStash token without an optional delivery identifier claim", async () => {
+  assert.deepEqual(
+    await verify(createSignature({ claims: { jti: "" } })),
+    { valid: true }
   );
 });
 
-test("rejects an invalid QStash issuer", () => {
-  assert.equal(
-    verify(createSignature({ claims: { iss: "not-upstash" } })),
-    false
+test("rejects an invalid QStash issuer", async () => {
+  assert.deepEqual(
+    await verify(createSignature({ claims: { iss: "not-upstash" } })),
+    { valid: false, reason: "invalid-issuer" }
   );
 });
 
-test("rejects a token with an unsupported signing algorithm", () => {
+test("rejects a token with an unsupported signing algorithm", async () => {
   const signature = createSignature();
   const [header, payload, signed] = signature.split(".");
   const unsupportedHeader = Buffer.from(JSON.stringify({
@@ -136,15 +174,26 @@ test("rejects a token with an unsupported signing algorithm", () => {
     typ: "JWT",
   })).toString("base64url");
 
-  assert.equal(verify(`${unsupportedHeader}.${payload}.${signed}`), false);
+  assert.deepEqual(
+    await verify(`${unsupportedHeader}.${payload}.${signed}`),
+    { valid: false, reason: "unsupported-algorithm" }
+  );
 });
 
-test("rejects when signing keys are not configured as a pair", () => {
-  const signature = createSignature();
-  assert.equal(isValidQStashSignature({
-    signature,
-    body: requestBody,
-    url: requestUrl,
-    currentSigningKey,
-  }), false);
+test("rejects when signing keys are not configured as a pair", async () => {
+  assert.deepEqual(
+    await verify(createSignature(), { nextSigningKey: undefined }),
+    { valid: false, reason: "missing-configuration" }
+  );
+});
+
+test("rejects missing exp, nbf, or body claims", async () => {
+  const signature = createSignature({
+    claims: { exp: undefined, nbf: undefined, body: undefined },
+  });
+
+  assert.deepEqual(
+    await verify(signature),
+    { valid: false, reason: "missing-required-claims" }
+  );
 });
