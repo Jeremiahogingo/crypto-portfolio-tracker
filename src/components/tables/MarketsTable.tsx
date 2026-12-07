@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import SearchInput from "@/components/ui/SearchInput";
 import Badge from "@/components/ui/Badge";
@@ -92,8 +92,16 @@ export default function MarketsTable({
   onRetry,
 }: MarketsTableProps) {
   const [search, setSearch] = useState("");
-  const [searchPage, setSearchPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search.trim(), 350);
+  const searchPageKey = `${debouncedSearch.toLowerCase()}::${perPage}`;
+  const [searchPageState, setSearchPageState] = useState({
+    key: "",
+    page: 1,
+  });
+  // A new query or page size always starts at page one without a state-setting
+  // effect. The stored page is only reused when it belongs to the current key.
+  const searchPage =
+    searchPageState.key === searchPageKey ? searchPageState.page : 1;
   const searchMode = debouncedSearch.length >= 2;
   const isDebouncing =
     search.trim().toLowerCase() !== debouncedSearch.toLowerCase();
@@ -126,10 +134,6 @@ export default function MarketsTable({
       keepPreviousData: false,
     },
   );
-
-  useEffect(() => {
-    setSearchPage(1);
-  }, [debouncedSearch, perPage]);
 
   const quotesById = useMemo(
     () => new Map(searchQuotes.coins.map((coin) => [coin.id, coin])),
@@ -246,7 +250,7 @@ export default function MarketsTable({
             className="w-full sm:max-w-md"
           />
           <p className="text-xs text-secondary">
-            Search covers CoinGecko's catalogue, not just the current market page.
+            Search covers CoinGecko&apos;s catalogue, not just the current market page.
             Search results keep provider relevance order; market quotes are fetched separately.
           </p>
         </div>
@@ -426,7 +430,9 @@ export default function MarketsTable({
           <button
             type="button"
             aria-label="Previous market page"
-            onClick={() => searchMode ? setSearchPage((current) => Math.max(1, current - 1)) : onPageChange(page - 1)}
+            onClick={() => searchMode
+              ? setSearchPageState({ key: searchPageKey, page: Math.max(1, searchPage - 1) })
+              : onPageChange(page - 1)}
             disabled={isTransitioning || (searchMode ? searchPage <= 1 : page <= 1)}
             className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -438,7 +444,9 @@ export default function MarketsTable({
           <button
             type="button"
             aria-label="Next market page"
-            onClick={() => searchMode ? setSearchPage((current) => current + 1) : onPageChange(page + 1)}
+            onClick={() => searchMode
+              ? setSearchPageState({ key: searchPageKey, page: searchPage + 1 })
+              : onPageChange(page + 1)}
             disabled={isTransitioning || (searchMode ? !hasSearchNextPage : !hasNextPage)}
             className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
           >
