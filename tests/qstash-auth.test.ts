@@ -174,7 +174,7 @@ test("rejects an invalid QStash issuer", async () => {
 
 test("rejects a token with an unsupported signing algorithm", async () => {
   const signature = createSignature();
-  const [header, payload, signed] = signature.split(".");
+  const [, payload, signed] = signature.split(".");
   const unsupportedHeader = Buffer.from(JSON.stringify({
     alg: "none",
     typ: "JWT",
