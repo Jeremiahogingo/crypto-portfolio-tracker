@@ -9,6 +9,10 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 
 import { getJson } from "@/lib/api/client";
+import {
+  chunkMarketIds,
+  mergeMarketBatchResponses,
+} from "@/lib/api/market-batches";
 import { normalizeMarketsParams, queryKeys } from "@/lib/query/keys";
 
 import type { GetMarketsParams } from "@/lib/api/coingecko";
@@ -30,19 +34,36 @@ export function useMarkets(
 
   const query = useQuery<ApiResponse<MarketCoin[]>>({
     queryKey: queryKeys.markets(normalizedParams),
-    queryFn: ({ signal }) => {
-      const qs = new URLSearchParams();
-      qs.set("vs_currency", normalizedParams.vs_currency);
-      qs.set("order", normalizedParams.order);
-      qs.set("per_page", String(normalizedParams.per_page));
-      qs.set("page", String(normalizedParams.page));
+    queryFn: async ({ signal }) => {
+      const fetchPage = (ids?: string[]) => {
+        const qs = new URLSearchParams();
+        qs.set("vs_currency", normalizedParams.vs_currency);
+        qs.set("order", normalizedParams.order);
+        qs.set("page", String(normalizedParams.page));
+        qs.set("per_page", String(
+          ids?.length ?? normalizedParams.per_page,
+        ));
 
-      if (normalizedParams.ids?.length) {
-        qs.set("ids", normalizedParams.ids.join(","));
+        if (ids?.length) qs.set("ids", ids.join(","));
+        if (normalizedParams.sparkline) qs.set("sparkline", "true");
+
+        return getJson<MarketCoin[]>(
+          `/api/crypto/markets?${qs.toString()}`,
+          signal,
+        );
+      };
+
+      const requestedIds = normalizedParams.ids;
+      if (!requestedIds?.length) {
+        return fetchPage();
       }
-      if (normalizedParams.sparkline) qs.set("sparkline", "true");
 
-      return getJson<MarketCoin[]>(`/api/crypto/markets?${qs.toString()}`, signal);
+      const idBatches = chunkMarketIds(requestedIds);
+      const responses = await Promise.all(
+        idBatches.map((batch) => fetchPage(batch)),
+      );
+
+      return mergeMarketBatchResponses(responses, requestedIds);
     },
     enabled: options.enabled ?? true,
     placeholderData: options.keepPreviousData === false
