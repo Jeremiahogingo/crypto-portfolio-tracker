@@ -51,7 +51,7 @@ interface MarketRow {
 }
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
-const MAX_SEARCH_QUOTE_IDS = 50;
+const MAX_SEARCH_QUOTE_IDS_PER_REQUEST = 50;
 
 const ORDER_OPTIONS: Array<{ value: MarketOrder; label: string }> = [
   { value: "market_cap_desc", label: "Market cap: highest first" },
@@ -112,32 +112,56 @@ export default function MarketsTable({
   // CoinGecko /coins/markets accepts up to 50 IDs per request. Keep search
   // order from /search and join quote data back by ID rather than relying
   // on the provider's market-cap ordering.
-  const searchPageSize = Math.min(perPage, MAX_SEARCH_QUOTE_IDS);
+  const searchPageSize = perPage;
   const searchStart = (searchPage - 1) * searchPageSize;
   const pageCatalogueCoins = useMemo(
     () => catalogue.coins.slice(searchStart, searchStart + searchPageSize),
     [catalogue.coins, searchStart, searchPageSize],
   );
-  const searchCoinIds = useMemo(
-    () => pageCatalogueCoins.map((coin) => coin.id),
+  const searchQuoteBatchOneIds = useMemo(
+    () => pageCatalogueCoins
+      .slice(0, MAX_SEARCH_QUOTE_IDS_PER_REQUEST)
+      .map((coin) => coin.id),
+    [pageCatalogueCoins],
+  );
+  const searchQuoteBatchTwoIds = useMemo(
+    () => pageCatalogueCoins
+      .slice(MAX_SEARCH_QUOTE_IDS_PER_REQUEST, MAX_SEARCH_QUOTE_IDS_PER_REQUEST * 2)
+      .map((coin) => coin.id),
     [pageCatalogueCoins],
   );
 
-  const searchQuotes = useMarkets(
+  // CoinGecko limits IDs to 50 per /coins/markets call. A 100-row search
+  // page is therefore fetched as two independent, bounded quote requests.
+  const searchQuotesFirstBatch = useMarkets(
     {
-      ids: searchCoinIds.length > 0 ? searchCoinIds : undefined,
-      per_page: Math.max(searchCoinIds.length, 1),
+      ids: searchQuoteBatchOneIds.length > 0 ? searchQuoteBatchOneIds : undefined,
+      per_page: Math.max(searchQuoteBatchOneIds.length, 1),
     },
     {
-      enabled: searchMode && searchCoinIds.length > 0,
+      enabled: searchMode && searchQuoteBatchOneIds.length > 0,
+      refetchInterval: 60_000,
+      keepPreviousData: false,
+    },
+  );
+  const searchQuotesSecondBatch = useMarkets(
+    {
+      ids: searchQuoteBatchTwoIds.length > 0 ? searchQuoteBatchTwoIds : undefined,
+      per_page: Math.max(searchQuoteBatchTwoIds.length, 1),
+    },
+    {
+      enabled: searchMode && searchQuoteBatchTwoIds.length > 0,
       refetchInterval: 60_000,
       keepPreviousData: false,
     },
   );
 
   const quotesById = useMemo(
-    () => new Map(searchQuotes.coins.map((coin) => [coin.id, coin])),
-    [searchQuotes.coins],
+    () => new Map([
+      ...searchQuotesFirstBatch.coins,
+      ...searchQuotesSecondBatch.coins,
+    ].map((coin) => [coin.id, coin])),
+    [searchQuotesFirstBatch.coins, searchQuotesSecondBatch.coins],
   );
 
   const searchRows: MarketRow[] = useMemo(
@@ -166,11 +190,16 @@ export default function MarketsTable({
     : coins.map(normalMarketRow);
 
   const isTransitioning = searchMode
-    ? isDebouncing || catalogue.isFetching || searchQuotes.isFetching
+    ? isDebouncing ||
+      catalogue.isFetching ||
+      searchQuotesFirstBatch.isFetching ||
+      searchQuotesSecondBatch.isFetching
     : isFetching || isPlaceholderData;
 
   const activeError = searchMode
-    ? catalogue.error ?? searchQuotes.error
+    ? catalogue.error ??
+      searchQuotesFirstBatch.error ??
+      searchQuotesSecondBatch.error
     : error;
 
   const hasError = activeError !== null && activeError !== undefined;
@@ -187,7 +216,10 @@ export default function MarketsTable({
     } else if (catalogue.error) {
       void catalogue.refetch();
     } else {
-      void searchQuotes.refetch();
+      void Promise.all([
+        searchQuotesFirstBatch.refetch(),
+        searchQuotesSecondBatch.refetch(),
+      ]);
     }
   };
 
@@ -263,16 +295,27 @@ export default function MarketsTable({
                 <DataSourceBadge source={catalogue.meta.source} fetchedAt={catalogue.meta.fetchedAt} />
               </div>
             )}
-            {searchQuotes.meta && (
+            {searchQuotesFirstBatch.meta && (
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-secondary">Quotes:</span>
-                <DataSourceBadge source={searchQuotes.meta.source} fetchedAt={searchQuotes.meta.fetchedAt} />
+                <span className="text-xs text-secondary">
+                  Quotes (1–{searchQuoteBatchOneIds.length}):
+                </span>
+                <DataSourceBadge
+                  source={searchQuotesFirstBatch.meta.source}
+                  fetchedAt={searchQuotesFirstBatch.meta.fetchedAt}
+                />
               </div>
             )}
-            {searchMode && perPage > MAX_SEARCH_QUOTE_IDS && (
-              <span className="text-xs text-secondary">
-                Quote lookups are limited to 50 IDs per request.
-              </span>
+            {searchQuotesSecondBatch.meta && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-secondary">
+                  Quotes (51–{50 + searchQuoteBatchTwoIds.length}):
+                </span>
+                <DataSourceBadge
+                  source={searchQuotesSecondBatch.meta.source}
+                  fetchedAt={searchQuotesSecondBatch.meta.fetchedAt}
+                />
+              </div>
             )}
           </div>
         )}
