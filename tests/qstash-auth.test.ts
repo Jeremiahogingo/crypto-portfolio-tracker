@@ -53,8 +53,12 @@ function verify(signature: string | null, overrides: {
     signature,
     body: overrides.body ?? requestBody,
     url: overrides.url ?? requestUrl,
-    currentSigningKey: overrides.currentSigningKey ?? currentSigningKey,
-    nextSigningKey: overrides.nextSigningKey ?? nextSigningKey,
+    currentSigningKey: Object.prototype.hasOwnProperty.call(overrides, "currentSigningKey")
+      ? overrides.currentSigningKey
+      : currentSigningKey,
+    nextSigningKey: Object.prototype.hasOwnProperty.call(overrides, "nextSigningKey")
+      ? overrides.nextSigningKey
+      : nextSigningKey,
     nowMs: overrides.nowMs ?? Date.now(),
   });
 }
