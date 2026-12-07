@@ -100,8 +100,12 @@ test("fallback catalogue search only returns bundled sample matches", () => {
     ["bitcoin"],
   );
   assert.deepEqual(
-    searchFallbackCoins("ether").map((coin) => coin.id),
+    searchFallbackCoins("ethereum").map((coin) => coin.id),
     ["ethereum"],
+  );
+  assert.deepEqual(
+    searchFallbackCoins("ether").map((coin) => coin.id),
+    ["ethereum", "tether"],
   );
   assert.deepEqual(searchFallbackCoins("not-a-sample-asset"), []);
 });
