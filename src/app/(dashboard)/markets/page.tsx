@@ -43,11 +43,16 @@ export default function MarketsPage() {
     isPlaceholderData,
     error,
     refetch,
-  } = useMarkets({
-    per_page: perPage,
-    page,
-    order,
-  });
+  } = useMarkets(
+    {
+      per_page: perPage,
+      page,
+      order,
+    },
+    {
+      refetchInterval: 60_000,
+    },
+  );
 
   // Independent, fixed dataset for market intelligence.
   const {
@@ -57,11 +62,16 @@ export default function MarketsPage() {
     isFetching: intelligenceIsFetching,
     error: intelligenceError,
     refetch: refetchIntelligence,
-  } = useMarkets({
-    per_page: MARKET_INTELLIGENCE_LIMIT,
-    page: 1,
-    order: "market_cap_desc",
-  });
+  } = useMarkets(
+    {
+      per_page: MARKET_INTELLIGENCE_LIMIT,
+      page: 1,
+      order: "market_cap_desc",
+    },
+    {
+      refetchInterval: 60_000,
+    },
+  );
 
   // Track active queries across all visible market-data sections.
   const marketFetchCount = useIsFetching({

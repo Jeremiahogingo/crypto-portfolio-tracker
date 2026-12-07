@@ -52,6 +52,9 @@ export interface AnalyticsSummary {
   /** Value of positions with verified live prices only. */
   knownValue: number;
 
+  /** Value of cached quotes, which may be stale. */
+  cachedValue: number;
+
   /** Indicative value of fallback-priced positions. */
   indicativeValue: number;
 
@@ -65,6 +68,7 @@ export interface AnalyticsSummary {
   totalPnlPercent: number | null;
 
   pricedCount: number;
+  cachedCount: number;
   fallbackCount: number;
   unavailableCount: number;
   totalHoldings: number;
@@ -195,6 +199,12 @@ export function computeAnalyticsSummary(
       holding.currentValue !== null
   );
 
+  const cachedHoldings = activeHoldings.filter(
+    (holding) =>
+      holding.priceStatus === "cached" &&
+      holding.currentValue !== null
+  );
+
   const fallbackHoldings = activeHoldings.filter(
     (holding) =>
       holding.priceStatus === "fallback" &&
@@ -211,15 +221,20 @@ export function computeAnalyticsSummary(
     liveHoldings.map((holding) => holding.currentValue!)
   );
 
-  const indicativeValue = sum(
-    fallbackHoldings.map((holding) => holding.currentValue!)
+  const cachedValue = sum(
+    cachedHoldings.map((holding) => holding.currentValue!)
   );
+
+  const indicativeValue =
+    cachedValue +
+    sum(fallbackHoldings.map((holding) => holding.currentValue!));
 
   const totalCost = sum(
     activeHoldings.map((holding) => holding.costTotal)
   );
 
   const hasCompleteValuation =
+    cachedHoldings.length === 0 &&
     fallbackHoldings.length === 0 &&
     unavailableHoldings.length === 0;
 
@@ -247,6 +262,7 @@ export function computeAnalyticsSummary(
     .sort((a, b) => b.pnlPercent - a.pnlPercent);
 
   const pricedCount = liveHoldings.length;
+  const cachedCount = cachedHoldings.length;
   const fallbackCount = fallbackHoldings.length;
   const unavailableCount = unavailableHoldings.length;
   const totalHoldings = activeHoldings.length;
@@ -258,11 +274,13 @@ export function computeAnalyticsSummary(
     totalInvested,
     currentValue,
     knownValue,
+    cachedValue,
     indicativeValue,
     totalCost,
     totalPnl,
     totalPnlPercent,
     pricedCount,
+    cachedCount,
     fallbackCount,
     unavailableCount,
     totalHoldings,

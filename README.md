@@ -61,9 +61,11 @@ The system emphasizes:
 
 ### Market discovery
 
-- Browse normalized cryptocurrency market listings.
-- View aggregate market statistics and dominance metrics.
-- View trending assets.
+- Browse normalized cryptocurrency market listings with server-backed ordering and pagination.
+- Search CoinGecko's coin catalogue by name, ticker, or asset ID, beyond the currently loaded market page.
+- Select assets outside the top 100 in holding and alert forms; catalogue metadata and current market quotes are fetched separately.
+- View aggregate market statistics and dominance metrics, plus trending assets.
+- Refresh market quotes every 60 seconds, global statistics every 120 seconds, and trending results every 300 seconds while the page is visible.
 - Reuse successful CoinGecko responses within endpoint-specific freshness windows, deduplicate concurrent requests, and distinguish live, cached, and sample fallback data.
 
 ### Portfolio analytics
@@ -201,6 +203,7 @@ Base URL for local development: `http://localhost:3000`.
 |---|---|---|
 | `GET /api/crypto/global` | Aggregate market statistics | 120-second coordinator freshness |
 | `GET /api/crypto/markets` | Normalized market coin list | 60-second coordinator freshness |
+| `GET /api/crypto/search` | Coin catalogue search by name, symbol, or ID | 300-second coordinator freshness |
 | `GET /api/crypto/trending` | Trending assets | 300-second coordinator freshness |
 | `GET /api/crypto/news` | Aggregated RSS/Atom news | 300-second news cache |
 
@@ -220,6 +223,12 @@ cache. The news route has its own feed-aggregation cache behaviour.
 | `page` | `1` | Page number, minimum 1 |
 | `ids` | omitted | Comma-separated provider asset IDs |
 | `sparkline` | `false` | Request sparkline data when set to `true` |
+
+`GET /api/crypto/search`
+
+| Parameter | Required | Description |
+|---|---|---|
+| `query` | yes | Coin name, symbol, or ID search text; 2–100 characters after trimming |
 
 `GET /api/crypto/news`
 

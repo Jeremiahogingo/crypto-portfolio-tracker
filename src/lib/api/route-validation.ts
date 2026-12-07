@@ -24,6 +24,7 @@ export const MAX_MARKET_PAGE_SIZE = 250;
 export const MAX_MARKET_PAGE = 10_000;
 export const MAX_MARKET_COIN_IDS = 250;
 export const MAX_NEWS_LIMIT = 50;
+export const MAX_COIN_SEARCH_QUERY_LENGTH = 100;
 
 // --------------------------------------------------
 // Parse result
@@ -217,6 +218,44 @@ export function parseMarketsQuery(
     success: true,
     data: parsed.data,
   };
+}
+
+// --------------------------------------------------
+// Coin catalogue search query validation
+// --------------------------------------------------
+
+const CoinSearchQuerySchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2, "Search query must contain at least 2 characters")
+    .max(
+      MAX_COIN_SEARCH_QUERY_LENGTH,
+      `Search query must be at most ${MAX_COIN_SEARCH_QUERY_LENGTH} characters`,
+    )
+    .refine(
+      (value) => !/[\u0000-\u001f\u007f]/.test(value),
+      "Search query contains unsupported control characters",
+    ),
+});
+
+export type CoinSearchQuery = z.infer<typeof CoinSearchQuerySchema>;
+
+export function parseCoinSearchQuery(
+  searchParams: URLSearchParams,
+): QueryParseResult<CoinSearchQuery> {
+  const raw = readUniqueParameters(searchParams, ["query"]);
+  if (!raw.success) return raw;
+
+  const parsed = CoinSearchQuerySchema.safeParse(raw.data);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid coin search query",
+    };
+  }
+
+  return { success: true, data: parsed.data };
 }
 
 // --------------------------------------------------

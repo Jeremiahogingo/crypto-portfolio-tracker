@@ -124,10 +124,12 @@ const [deleteTransactionTarget, setDeleteTransactionTarget] =
             <p className="mt-2 text-xs text-secondary">
               {summary.pricedCount} of {summary.totalHoldings} holdings
               have verified live prices.
+              {summary.cachedCount > 0 &&
+                ` ${summary.cachedCount} have cached quotes that may be stale.`}
               {summary.fallbackCount > 0 &&
-                ` ${summary.fallbackCount} have fallback prices.`}
+                ` ${summary.fallbackCount} have sample prices.`}
               {summary.unavailableCount > 0 &&
-                ` ${summary.unavailableCount} are unavailable.`}
+                ` ${summary.unavailableCount} prices are unavailable.`}
             </p>
           )}
         </Card>

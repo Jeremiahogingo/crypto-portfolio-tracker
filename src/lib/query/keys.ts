@@ -52,6 +52,10 @@ export const queryKeys = {
   markets: (params: GetMarketsParams = {}) =>
     ["markets", normalizeMarketsParams(params)] as const,
 
+  /** Search query normalized to share cache entries across casing/whitespace. */
+  coinSearch: (query: string) =>
+    ["coin-search", query.trim().toLowerCase()] as const,
+
   global: () => ["global"] as const,
 
   trending: () => ["trending"] as const,

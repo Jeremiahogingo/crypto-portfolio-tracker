@@ -47,6 +47,8 @@ export default function AlertsView({
     },
     {
       enabled: coinIds.length > 0,
+      refetchInterval: 60_000,
+      keepPreviousData: false,
     }
   );
 
@@ -68,9 +70,7 @@ export default function AlertsView({
         const priceStatus: PriceStatus =
           currentPrice === null
             ? "unavailable"
-            : meta?.source === "live"
-              ? "live"
-              : "fallback";
+            : meta?.source ?? "fallback";
 
         // Only a live response supplies a verified 24-hour movement.
         const change24h =

@@ -56,6 +56,7 @@ require a verified live quote.
 |---|---|---|
 | `GET /api/crypto/global` | Aggregate market statistics | 120-second CoinGecko coordinator freshness |
 | `GET /api/crypto/markets` | Normalized market coin list | 60-second CoinGecko coordinator freshness |
+| `GET /api/crypto/search` | Coin catalogue metadata search | 300-second CoinGecko coordinator freshness |
 | `GET /api/crypto/trending` | Trending assets | 300-second CoinGecko coordinator freshness |
 | `GET /api/crypto/news` | Aggregated RSS/Atom news articles | 300-second news cache |
 
@@ -120,7 +121,38 @@ Example:
 curl "http://localhost:3000/api/crypto/markets?vs_currency=usd&per_page=50&page=1&ids=bitcoin,ethereum&sparkline=true"
 ```
 
-### 3.3 `GET /api/crypto/trending`
+### 3.3 `GET /api/crypto/search`
+
+Searches CoinGecko's coin catalogue by name, symbol, or CoinGecko asset ID.
+This endpoint returns catalogue metadata only; it does not invent or infer a
+current quote. The UI fetches market data separately from
+`GET /api/crypto/markets` using the selected result's ID.
+
+| Query parameter | Required | Behaviour |
+|---|---|---|
+| `query` | yes | Trimmed search text from 2 to 100 characters |
+
+Duplicate query parameters and control characters are rejected before the
+provider request is made.
+
+- Upstream: CoinGecko `/search`.
+- Coordinator freshness: 300 seconds.
+- Cache key: the complete search URL, including the normalized query.
+- Failure behaviour: a small bundled sample catalogue is searched and
+  returned with `meta.source = "fallback"`. This is not the full catalogue
+  and must be shown as sample data, not as a definitive no-match result.
+
+Example:
+
+```bash
+curl "http://localhost:3000/api/crypto/search?query=bitcoin"
+```
+
+The client debounces interactive searches and caches search metadata for
+five minutes. For a selected search result page, current prices and market
+statistics are requested separately in batches of no more than 50 asset IDs.
+
+### 3.4 `GET /api/crypto/trending`
 
 Returns the current trending-asset list (the upstream adapter describes the
 most-searched assets over the preceding 24 hours).
@@ -139,7 +171,7 @@ Example:
 curl http://localhost:3000/api/crypto/trending
 ```
 
-### 3.4 `GET /api/crypto/news`
+### 3.5 `GET /api/crypto/news`
 
 Returns normalized news articles aggregated from RSS/Atom sources.
 
@@ -170,7 +202,7 @@ The server-side adapter in `src/lib/api/coingecko.ts` delegates requests to
 ### 4.1 Successful-response caching
 
 - Freshness is endpoint-specific: global 120 seconds, markets 60 seconds,
-  trending 300 seconds.
+  coin catalogue search 300 seconds, trending 300 seconds.
 - A successful response is stored with its original retrieval timestamp.
 - A fresh response is reused without another provider request.
 - Cache keys include the complete provider URL, so semantically different
@@ -178,6 +210,12 @@ The server-side adapter in `src/lib/api/coingecko.ts` delegates requests to
 - The cache is bounded to 256 entries and expired entries are pruned.
 - A successful response can be served as stale data for up to 15 minutes if
   a refresh fails.
+
+The Markets page refreshes market quote data every 60 seconds, global
+statistics every 120 seconds, and trending data every 300 seconds while the
+page is visible. Background polling is disabled in hidden tabs. Catalogue
+search is debounced and uses a five-minute React Query cache rather than
+polling on every keystroke.
 
 ### 4.2 Request deduplication
 

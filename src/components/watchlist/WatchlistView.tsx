@@ -48,7 +48,11 @@ export default function WatchlistView({
       ids: initialCoinIds,
       per_page: Math.max(initialCoinIds.length, 1),
     },
-    { enabled: initialCoinIds.length > 0 }
+    {
+      enabled: initialCoinIds.length > 0,
+      refetchInterval: 60_000,
+      keepPreviousData: false,
+    }
   );
 
   // Preserve insertion order from the DB. CoinGecko sorts by market cap

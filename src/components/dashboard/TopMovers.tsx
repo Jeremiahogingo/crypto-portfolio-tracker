@@ -47,6 +47,8 @@ export default function TopMovers() {
     per_page: MARKET_INTELLIGENCE_LIMIT,
     page: 1,
     order: "market_cap_desc",
+  }, {
+    refetchInterval: 60_000,
   });
 
   if (isLoading && coins.length === 0) {
