@@ -10,6 +10,7 @@ The production build currently contains routes for:
 - Markets (`/markets`)
 - News (`/news`)
 - Alerts (`/alerts`)
+- Notifications (`/notifications`)
 - Watchlist (`/watchlist`)
 - Settings (`/settings`)
 - Onboarding (`/onboarding`)
@@ -57,12 +58,33 @@ and uses those snapshots.
 The current accounting rule is weighted-average cost. It is not a tax-lot
 engine and does not calculate FIFO/specific-identification tax obligations.
 
-## 5. Alerts and future notification delivery
+## 5. Alerts and notifications
 
-The database stores user-owned alert configurations with a direction,
-threshold, and enabled flag. Do not assume alert evaluation, scheduled polling,
-email delivery, or push delivery is active solely because an alert row exists.
-Document and test the relevant worker/provider if it is added or deployed.
+Users can create and manage price-alert configurations and view durable in-app
+notifications at `/notifications`. The protected scheduled worker evaluates
+enabled alerts against a successful upstream CoinGecko response, then writes
+the trigger state and notification in the same database transaction.
+
+The worker intentionally fails closed: a fresh process cache hit, stale cached
+quote, static fallback, missing price, or upstream error cannot trigger an
+alert. Each alert is re-armed only after price moves back across its threshold.
+
+Email delivery is implemented through Resend's API and a database outbox.
+Delivery requires `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL`.
+Transient failures are retried with the same stored request payload and
+trigger-specific idempotency key, within a bounded retry window. When Resend
+is not configured at trigger time, the in-app notification is still created
+and the email status records that delivery was unavailable; that notification
+is not automatically re-enqueued later.
+
+The alert worker is scheduled independently of the application host.
+QStash sends signed POST deliveries every five minutes. The deployment must
+have its current and next signing keys configured and an exact public endpoint
+URL. The QStash Free plan currently lists 1,000 messages per day; a five-minute
+schedule consumes 288 deliveries daily before retries. A configured schedule
+does not prove that the target database migration or runtime environment is
+ready.
+Push notifications are not implemented.
 
 ## 6. Explicit non-goals
 
@@ -75,5 +97,5 @@ The project is not documented as:
 - A guaranteed real-time market data terminal.
 
 Exchange synchronization, CSV import/export, tax reports, snapshots, additional
-providers, and notification workers should be treated as future work unless
+providers, and push notifications should be treated as future work unless
 present in the current source and deployment.

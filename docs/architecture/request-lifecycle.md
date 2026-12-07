@@ -103,7 +103,42 @@ transactions. It is not equivalent to the explicit delete-holding operation.
 5. Replay the remaining ledger.
 6. If a later SELL becomes invalid, throw and roll back the deletion.
 
-## 6. Failure semantics
+## 7. Scheduled alert evaluation and notification delivery
+
+1. QStash sends a signed `POST /api/cron/alerts` at the configured
+   five-minute cadence.
+2. The route verifies the `Upstash-Signature` against the raw request body,
+   exact configured endpoint URL, issuer, time claims, and current/next
+   signing keys. Manual `GET` requests use the constant-time
+   `CRON_SECRET` Bearer check.
+3. The evaluator selects a bounded batch of enabled alerts in
+   least-recently-evaluated order. It requests their prices using the strict
+   upstream-only CoinGecko mode; it does not accept a coordinator cache hit,
+   stale cached response, or static fallback.
+4. If CoinGecko is rate-limited or unavailable, no trigger state is changed.
+   The attempted batch timestamp is advanced so other alerts can be selected
+   on subsequent runs.
+5. For each returned positive finite price, a database transaction locks the
+   alert row with `FOR UPDATE`, re-reads its current armed state, and
+   evaluates the crossing again.
+6. The transaction updates the alert's armed state and trigger sequence and
+   inserts an owner-scoped notification/outbox row atomically. A failed
+   notification insert rolls back the alert state change.
+7. The email worker claims a bounded batch with one atomic
+   `FOR UPDATE SKIP LOCKED` update, sends the stored sender/recipient/body
+   through Resend, and records sent/retry/failed state. Each trigger event has
+   one stable idempotency key; retries stop before Resend's 24-hour key
+   retention expires.
+8. The notification page reads only the current user's rows. Authenticated
+   database clients have SELECT-only privileges; read-state writes are
+   performed through owner-scoped Server Actions on the trusted server path.
+
+Alert evaluation and email delivery run as independent stages. A CoinGecko
+outage does not prevent already-persisted email notifications from being
+delivered. Missing Resend configuration does not prevent in-app notifications
+from being created, but email is recorded as unavailable for that trigger.
+
+## 8. Failure semantics
 
 | Failure | Expected behaviour |
 |---|---|

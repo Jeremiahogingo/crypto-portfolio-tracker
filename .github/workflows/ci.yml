@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/m3-alert-delivery]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, lint, tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      DATABASE_URL: postgresql://ci:ci@example.invalid:5432/crypto_tracker
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      CRON_SECRET: ci-placeholder-cron-secret-with-more-than-32-characters
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and regression tests
+        run: npm test
+
+      - name: M3 PostgreSQL alert acceptance tests
+        env:
+          DATABASE_URL: ${{ secrets.M3_DATABASE_URL }}
+          M3_TEST_USER_A_ID: ${{ secrets.M3_TEST_USER_A_ID }}
+          M3_TEST_USER_B_ID: ${{ secrets.M3_TEST_USER_B_ID }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$M3_TEST_USER_A_ID" ] || [ -z "$M3_TEST_USER_B_ID" ]; then
+            echo "::error::Configure M3_DATABASE_URL, M3_TEST_USER_A_ID, and M3_TEST_USER_B_ID as GitHub Actions secrets."
+            exit 1
+          fi
+          npm run test:db:alerts
+
+      - name: Production build
+        run: npm run build

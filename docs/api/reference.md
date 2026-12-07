@@ -36,8 +36,8 @@ For the CoinGecko-backed global, markets, and trending endpoints,
 
 | Value | Meaning |
 |---|---|
-| `live` | A successful provider response returned within the endpoint's freshness window. A fresh in-memory hit is still labelled live; it does not imply a new upstream HTTP request for every client request. |
-| `cached` | A previously successful provider response reused after an upstream refresh failure or during a provider-wide rate-limit cooldown. |
+| `live` | A successful HTTP response fetched from the provider for this request. |
+| `cached` | A previously successful provider response reused from the process cache, either inside the freshness window or after an upstream refresh failure/rate-limit cooldown. |
 | `fallback` | Static sample data returned because no acceptable successful provider response is available. |
 
 For `cached` data, `fetchedAt` is the timestamp of the original successful
@@ -235,6 +235,46 @@ When adding a Server Action, document its input schema, result union, required
 session, owner scope, transaction boundary, cache revalidation, and error
 behaviour in the action module and tests. Do not copy an implementation detail
 into this public HTTP route table.
+
+### 5.1 Protected scheduled alert worker
+
+`POST /api/cron/alerts` is the QStash scheduled worker entry point,
+invoked at a five-minute cadence. It evaluates up to 100 enabled alerts from
+a strict upstream-only CoinGecko request, creates in-app notifications
+transactionally, and then drains up to 20 pending Resend email outbox records.
+`GET` is reserved for authenticated manual invocation.
+
+Scheduled requests use `POST` and QStash's `Upstash-Signature`
+JWT. The handler validates the HMAC-SHA256 signature and both rotating
+signing keys, the issuer, exact `QSTASH_ENDPOINT_URL`, expiry/not-before
+timestamps, and raw request-body hash. It does not require optional JWT
+header/type or `iat`/`jti` claims. Set
+`QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, and
+`QSTASH_ENDPOINT_URL` in the server-only environment.
+
+`GET` remains for manual operations and requires
+`Authorization: Bearer <CRON_SECRET>`. A manual `POST` may use the same
+Bearer authentication when no QStash signature header is present. The
+shared secret must contain at least 32 characters and is compared in
+constant time. Never expose it in browser code, query parameters, URLs,
+or logs.
+
+Alert evaluation bypasses both fresh and stale market cache entries. If
+CoinGecko is in cooldown, returns an error, or does not provide a positive
+finite price for an asset, that asset is skipped and no trigger is created.
+Public market endpoints may return cached/fallback values for display, but
+those values are never accepted as verified alert prices.
+
+The worker's email delivery stage runs even when market evaluation fails, so
+already persisted notifications can continue delivery during provider outages.
+The database outbox stores the sender, recipient, message, attempt timestamp,
+and a trigger-specific Resend idempotency key. Transient failures use bounded
+exponential retry; retries stop before Resend's 24-hour idempotency retention
+window ends. Permanent failures and expired/exhausted jobs are marked failed
+for operational review.
+
+This route is internal operational infrastructure, not a public application
+API for browser clients.
 
 ## 6. Error and fallback contract
 
