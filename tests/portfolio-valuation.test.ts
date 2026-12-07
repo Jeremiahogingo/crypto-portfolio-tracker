@@ -129,3 +129,49 @@ test("allocation includes live-priced positions only and returns percent", () =>
   assert.equal(allocation[0].coinId, "bitcoin");
   assert.equal(allocation[0].percent, 100);
 });
+
+
+test("a cached quote is distinct from sample fallback and is excluded from verified totals", () => {
+  const cached = enrichHolding(baseHolding, {
+    price: 10_000,
+    change24h: 3,
+    source: "cached",
+  });
+
+  assert.equal(cached.priceStatus, "cached");
+  assert.equal(cached.currentValue, 5_000);
+  assert.equal(cached.pnl, null);
+  assert.equal(cached.pnlPercent, null);
+
+  const summary = summarizePortfolio([cached]);
+  assert.equal(summary.totalValue, null);
+  assert.equal(summary.totalPnl, null);
+  assert.equal(summary.knownValue, 0);
+  assert.equal(summary.cachedValue, 5_000);
+  assert.equal(summary.indicativeValue, 5_000);
+  assert.equal(summary.cachedCount, 1);
+  assert.equal(summary.fallbackCount, 0);
+  assert.equal(summary.hasCompleteValuation, false);
+});
+
+test("cached and live holdings remain separately classified in a mixed portfolio", () => {
+  const live = enrichHolding(baseHolding, {
+    price: 50_000,
+    change24h: 2,
+    source: "live",
+  });
+  const cached = enrichHolding(
+    { ...baseHolding, id: "holding-2", coinId: "ethereum", quantity: "1" },
+    { price: 3_000, change24h: 1, source: "cached" },
+  );
+
+  const summary = summarizePortfolio([live, cached]);
+  assert.equal(summary.totalValue, null);
+  assert.equal(summary.knownValue, 25_000);
+  assert.equal(summary.cachedValue, 3_000);
+  assert.equal(summary.indicativeValue, 3_000);
+  assert.equal(summary.pricedCount, 1);
+  assert.equal(summary.cachedCount, 1);
+  assert.equal(summary.fallbackCount, 0);
+  assert.equal(summary.hasCompleteValuation, false);
+});

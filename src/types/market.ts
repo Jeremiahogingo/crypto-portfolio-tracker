@@ -1,16 +1,8 @@
 /**
  * src/types/market.ts
  *
- * Domain types exposed to the client.
- *
- * CoinGecko-specific response shapes remain inside the server-side API
- * adapter. These normalized types are shared by the API and UI.
- *
- * Financial/data integrity:
- * - Missing prices and percentage changes remain null.
- * - Provider-supplied numeric zero is a valid value.
- * - Cached provider responses are distinct from static fallback data.
- * - Cached quotes are not automatically verified portfolio prices.
+ * Domain types exposed to the client. CoinGecko-specific response shapes
+ * remain inside server-side API adapters.
  */
 
 export const MARKET_ORDER_OPTIONS = [
@@ -22,44 +14,33 @@ export const MARKET_ORDER_OPTIONS = [
   "id_desc",
 ] as const;
 
-export type MarketOrder =
-  (typeof MARKET_ORDER_OPTIONS)[number];
+export type MarketOrder = (typeof MARKET_ORDER_OPTIONS)[number];
 
-/**
- * Provenance of the market API response.
- *
- * live:
- *   A successful provider response within the endpoint freshness window.
- *
- * cached:
- *   A previously successful provider response reused after a refresh
- *   failure or during a provider cooldown.
- *
- * fallback:
- *   Static sample data bundled with the application.
- */
-export type MarketDataSource =
-  | "live"
-  | "cached"
-  | "fallback";
+export type MarketDataSource = "live" | "cached" | "fallback";
 
 export interface MarketCoin {
   id: string;
   symbol: string;
   name: string;
   logoUrl: string;
-
   price: number | null;
   change24h: number | null;
-
   marketCap: number;
   volume24h: number;
   rank: number;
-
   sparkline?: number[];
 }
 
-/** Aggregate market statistics shown in the Markets overview. */
+/** Catalogue metadata; this is not a current market quote. */
+export interface CoinSearchCoin {
+  id: string;
+  name: string;
+  symbol: string;
+  apiSymbol: string;
+  marketCapRank: number | null;
+  logoUrl: string;
+}
+
 export interface GlobalMarketStats {
   totalMarketCap: number | null;
   totalVolume: number | null;
@@ -69,12 +50,6 @@ export interface GlobalMarketStats {
   marketCapChange24h: number | null;
 }
 
-/**
- * A coin in the Trending rail.
- *
- * Trending responses can omit price and percentage data.
- * Preserve that absence rather than manufacturing zero values.
- */
 export interface TrendingCoin {
   id: string;
   name: string;
@@ -85,10 +60,8 @@ export interface TrendingCoin {
   change24h: number | null;
 }
 
-/** Envelope returned by the /api/crypto/* routes. */
 export interface ApiResponse<T> {
   data: T;
-
   meta: {
     source: MarketDataSource;
     fetchedAt: string;

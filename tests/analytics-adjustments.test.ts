@@ -337,3 +337,52 @@ test("concentration is calculated only from live-priced holdings", () => {
   assert.equal(concentration[0].value, 120);
   assert.equal(concentration[0].percent, 100);
 });
+
+test("cached quotes are indicative and make analytics valuation incomplete", () => {
+  const cached = makeHolding({
+    currentPrice: 80,
+    change24h: -5,
+    currentValue: 80,
+    pnl: null,
+    pnlPercent: null,
+    priceStatus: "cached",
+  });
+
+  const summary = computeAnalyticsSummary([cached], [buy]);
+
+  assert.equal(summary.currentValue, null);
+  assert.equal(summary.knownValue, 0);
+  assert.equal(summary.cachedValue, 80);
+  assert.equal(summary.indicativeValue, 80);
+  assert.equal(summary.cachedCount, 1);
+  assert.equal(summary.fallbackCount, 0);
+  assert.equal(summary.totalPnl, null);
+  assert.equal(summary.hasCompleteValuation, false);
+  assert.deepEqual(computeAssetPerformance([cached]), []);
+});
+
+test("mixed live and cached holdings do not produce a complete portfolio total", () => {
+  const live = makeHolding();
+  const cached = makeHolding({
+    id: "holding-2",
+    coinId: "ethereum",
+    symbol: "ETH",
+    priceStatus: "cached",
+    currentPrice: 200,
+    currentValue: 200,
+    change24h: 1,
+    costTotal: 100,
+    pnl: null,
+    pnlPercent: null,
+  });
+
+  const summary = computeAnalyticsSummary([live, cached], [buy]);
+
+  assert.equal(summary.currentValue, null);
+  assert.equal(summary.knownValue, 120);
+  assert.equal(summary.cachedValue, 200);
+  assert.equal(summary.cachedCount, 1);
+  assert.equal(summary.pricedCount, 1);
+  assert.equal(summary.totalPnl, null);
+  assert.equal(summary.hasCompleteValuation, false);
+});

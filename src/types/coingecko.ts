@@ -1,46 +1,33 @@
 // src/types/coingecko.ts
 //
 // Raw response shapes for the CoinGecko API.
-//
-// These mirror CoinGecko's JSON and remain separate from the
-// application-facing domain types.
+// These mirror CoinGecko's JSON and remain separate from application types.
 
 export interface CGMarketCoin {
   id: string;
   symbol: string;
   name: string;
   image: string;
-
   current_price: number | null;
   market_cap: number;
   market_cap_rank: number;
   total_volume: number;
-
   high_24h: number;
   low_24h: number;
   price_change_24h: number;
   price_change_percentage_24h: number | null;
-
   circulating_supply: number;
   total_supply: number | null;
   max_supply: number | null;
-
   ath: number;
   ath_change_percentage: number;
   atl: number;
   atl_change_percentage: number;
-
   last_updated: string;
-
-  sparkline_in_7d?: {
-    price: number[];
-  };
+  sparkline_in_7d?: { price: number[] };
 }
 
-type CGNumericRecord = Record<
-  string,
-  number | null | undefined
->;
+type CGNumericRecord = Record<string, number | null | undefined>;
 
 export interface CGGlobal {
   data: {
@@ -67,7 +54,6 @@ export interface CGTrending {
       slug: string;
       price_btc: number;
       score: number;
-
       data?: {
         price?: number | null;
         price_btc?: string;
@@ -76,5 +62,18 @@ export interface CGTrending {
         total_volume?: string;
       } | null;
     };
+  }>;
+}
+
+/** Raw CoinGecko /search response. */
+export interface CGCoinSearch {
+  coins: Array<{
+    id: string;
+    name: string;
+    api_symbol: string;
+    symbol: string;
+    market_cap_rank: number | null;
+    thumb?: string;
+    large?: string;
   }>;
 }

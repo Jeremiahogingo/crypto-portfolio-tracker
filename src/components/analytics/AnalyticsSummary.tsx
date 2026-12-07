@@ -92,6 +92,16 @@ export default function AnalyticsSummary({
             : true
         }
       />
+      {(summary.cachedCount > 0 ||
+        summary.fallbackCount > 0 ||
+        summary.unavailableCount > 0) && (
+        <p className="text-xs text-secondary">
+          {summary.cachedCount > 0 && `${summary.cachedCount} cached quote(s) may be stale. `}
+          {summary.fallbackCount > 0 && `${summary.fallbackCount} sample quote(s) are not live. `}
+          {summary.unavailableCount > 0 && `${summary.unavailableCount} asset price(s) are unavailable. `}
+          Only complete verified live pricing contributes to total value and unrealised P&amp;L.
+        </p>
+      )}
     </div>
   );
 }

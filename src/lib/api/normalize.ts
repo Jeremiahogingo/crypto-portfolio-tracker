@@ -9,12 +9,14 @@
 // Never default missing market values to zero.
 
 import type {
+  CGCoinSearch,
   CGGlobal,
   CGMarketCoin,
   CGTrending,
 } from "@/types/coingecko";
 
 import type {
+  CoinSearchCoin,
   GlobalMarketStats,
   MarketCoin,
   TrendingCoin,
@@ -125,4 +127,57 @@ export function normalizeTrending(
       item.data?.price_change_percentage_24h?.usd,
     ),
   }));
+}
+
+function normalizeCoinSearchImage(...values: Array<string | undefined>): string {
+  for (const value of values) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:") return url.href;
+    } catch {
+      // Ignore malformed provider image URLs.
+    }
+  }
+  return "";
+}
+
+/**
+ * Normalize catalogue metadata. Results are deduplicated by ID and capped
+ * defensively; a search result is not itself a market quote.
+ */
+export function normalizeCoinSearch(cg: CGCoinSearch): CoinSearchCoin[] {
+  if (!Array.isArray(cg.coins)) return [];
+  const seen = new Set<string>();
+
+  return cg.coins.flatMap((coin) => {
+    if (
+      typeof coin.id !== "string" || !coin.id.trim() ||
+      typeof coin.name !== "string" || !coin.name.trim() ||
+      typeof coin.symbol !== "string" || !coin.symbol.trim()
+    ) return [];
+
+    const id = coin.id.trim().toLowerCase();
+    if (seen.has(id)) return [];
+    seen.add(id);
+
+    const rank =
+      typeof coin.market_cap_rank === "number" &&
+      Number.isInteger(coin.market_cap_rank) &&
+      coin.market_cap_rank > 0
+        ? coin.market_cap_rank
+        : null;
+
+    return [{
+      id,
+      name: coin.name.trim(),
+      symbol: coin.symbol.trim().toUpperCase(),
+      apiSymbol:
+        typeof coin.api_symbol === "string" && coin.api_symbol.trim()
+          ? coin.api_symbol.trim()
+          : coin.symbol.trim(),
+      marketCapRank: rank,
+      logoUrl: normalizeCoinSearchImage(coin.thumb, coin.large),
+    }];
+  }).slice(0, 100);
 }

@@ -1,12 +1,12 @@
-// src/components/portfolio/AddTransactionModal.tsx
-
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import Skeleton from "@/components/ui/Skeleton";
 import CoinLogo from "@/components/ui/CoinLogo";
+import CoinSearchSelect from "@/components/ui/CoinSearchSelect";
+import DataSourceBadge from "@/components/ui/DataSourceBadge";
 import {
   addTransaction,
   type TransactionActionResult,
@@ -14,6 +14,7 @@ import {
 import { useMarkets } from "@/hooks/useMarkets";
 import { formatPrice, formatQuantity } from "@/utils/format";
 import type { HoldingWithPrice } from "@/types/portfolio";
+import type { CoinSearchCoin } from "@/types/market";
 
 interface AddTransactionModalProps {
   isOpen: boolean;
@@ -26,22 +27,63 @@ export default function AddTransactionModal({
   holdings,
   onClose,
 }: AddTransactionModalProps) {
-  const { coins, meta, isLoading } = useMarkets({ per_page: 100 });
-
   const [type, setType] = useState<"buy" | "sell">("buy");
-  const [coinId, setCoinId] = useState("");
+  const [selectedCoin, setSelectedCoin] = useState<CoinSearchCoin | null>(null);
   const [price, setPrice] = useState("");
+  const [priceEdited, setPriceEdited] = useState(false);
+  const prefilledCoinId = useRef<string | null>(null);
 
-  const selectedCoin = coins.find((coin) => coin.id === coinId);
+  const {
+    coins: quoteCoins,
+    meta: quoteMeta,
+    isLoading: isLoadingQuote,
+    isFetching: isFetchingQuote,
+  } = useMarkets(
+    {
+      ids: selectedCoin ? [selectedCoin.id] : undefined,
+      per_page: 1,
+    },
+    {
+      enabled: isOpen && Boolean(selectedCoin),
+      refetchInterval: isOpen ? 60_000 : false,
+      keepPreviousData: false,
+    },
+  );
+
+  const selectedMarketCoin = selectedCoin
+    ? quoteCoins.find((coin) => coin.id === selectedCoin.id)
+    : undefined;
 
   const existingHolding = holdings.find(
-    (holding) => holding.coinId === coinId
+    (holding) => holding.coinId === selectedCoin?.id,
   );
+
+  const livePrice =
+    quoteMeta?.source === "live" &&
+    selectedMarketCoin?.price !== null &&
+    selectedMarketCoin?.price !== undefined &&
+    selectedMarketCoin.price > 0
+      ? selectedMarketCoin.price
+      : null;
+
+  useEffect(() => {
+    if (
+      livePrice !== null &&
+      selectedCoin &&
+      !priceEdited &&
+      prefilledCoinId.current !== selectedCoin.id
+    ) {
+      setPrice(livePrice.toString());
+      prefilledCoinId.current = selectedCoin.id;
+    }
+  }, [livePrice, selectedCoin, priceEdited]);
 
   const resetForm = () => {
     setType("buy");
-    setCoinId("");
+    setSelectedCoin(null);
     setPrice("");
+    setPriceEdited(false);
+    prefilledCoinId.current = null;
   };
 
   const handleClose = () => {
@@ -49,86 +91,78 @@ export default function AddTransactionModal({
     onClose();
   };
 
-  const handleCoinChange = (nextCoinId: string) => {
-    setCoinId(nextCoinId);
+  const handleSelectCoin = (coin: CoinSearchCoin | null) => {
+    setSelectedCoin(coin);
+    setPrice("");
+    setPriceEdited(false);
+    prefilledCoinId.current = null;
+  };
 
-    // Only use a live, positive quote as a suggested execution price.
-    // A fallback or unavailable quote requires manual entry.
-    if (!price) {
-      const coin = coins.find((item) => item.id === nextCoinId);
-
-      setPrice(
-        meta?.source === "live" &&
-          coin?.price !== null &&
-          coin?.price !== undefined &&
-          coin.price > 0
-          ? coin.price.toString()
-          : ""
-      );
+  const handleTypeChange = (nextType: "buy" | "sell") => {
+    setType(nextType);
+    if (
+      nextType === "sell" &&
+      selectedCoin &&
+      !holdings.some((holding) => holding.coinId === selectedCoin.id)
+    ) {
+      handleSelectCoin(null);
     }
   };
 
   const [state, formAction, isPending] = useActionState<
     TransactionActionResult | null,
     FormData
-  >(async (_prev, formData) => {
+  >(async (_previous, formData) => {
     const result = await addTransaction(formData);
-
-    if ("success" in result) {
-      handleClose();
-    }
-
+    if ("success" in result) handleClose();
     return result;
   }, null);
 
-  const priceLabel = (value: number | null) => {
-    if (value === null) return "Price unavailable";
-
-    return meta?.source === "live"
-      ? formatPrice(value)
-      : `≈ ${formatPrice(value)} (fallback)`;
-  };
+  const priceDescription = (() => {
+    if (!selectedCoin) return null;
+    if (isLoadingQuote) return "Loading selected asset quote...";
+    if (!selectedMarketCoin || selectedMarketCoin.price === null) {
+      return "Market price unavailable — enter the execution price manually.";
+    }
+    if (quoteMeta?.source === "live") {
+      return `Live market quote: ${formatPrice(selectedMarketCoin.price)}`;
+    }
+    if (quoteMeta?.source === "cached") {
+      return `Cached quote: ${formatPrice(selectedMarketCoin.price)} (may be stale)`;
+    }
+    return `Sample estimate: ${formatPrice(selectedMarketCoin.price)} (not live)`;
+  })();
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title="Record transaction"
-    >
+    <Modal isOpen={isOpen} onClose={handleClose} title="Record transaction">
       <form action={formAction} className="space-y-4">
-        <input type="hidden" name="coinId" value={coinId} />
-        <input
-          type="hidden"
-          name="symbol"
-          value={selectedCoin?.symbol ?? ""}
-        />
+        <input type="hidden" name="coinId" value={selectedCoin?.id ?? ""} />
+        <input type="hidden" name="symbol" value={selectedCoin?.symbol ?? ""} />
         <input type="hidden" name="type" value={type} />
 
         <div>
-          <label className="mb-2 block text-xs font-medium text-secondary">
-            Type
-          </label>
-
+          <p className="mb-2 block text-xs font-medium text-secondary">Type</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setType("buy")}
+              onClick={() => handleTypeChange("buy")}
+              aria-pressed={type === "buy"}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 type === "buy"
                   ? "border border-success/30 bg-success/20 text-success"
-                  : "border border-white/10 bg-surface text-secondary"
+                  : "border border-border bg-surface text-secondary"
               }`}
             >
               Buy
             </button>
-
             <button
               type="button"
-              onClick={() => setType("sell")}
+              onClick={() => handleTypeChange("sell")}
+              aria-pressed={type === "sell"}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 type === "sell"
                   ? "border border-danger/30 bg-danger/20 text-danger"
-                  : "border border-white/10 bg-surface text-secondary"
+                  : "border border-border bg-surface text-secondary"
               }`}
             >
               Sell
@@ -136,149 +170,127 @@ export default function AddTransactionModal({
           </div>
         </div>
 
-        <div>
-          <label className="mb-2 block text-xs font-medium text-secondary">
-            Coin
-          </label>
-
-          {isLoading ? (
-            <Skeleton className="h-10 w-full" />
-          ) : (
-            <select
-              value={coinId}
-              onChange={(event) => handleCoinChange(event.target.value)}
-              required
-              className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
-            >
-              <option value="">Select a coin…</option>
-
-              {coins.map((coin) => (
-                <option key={coin.id} value={coin.id}>
-                  {coin.symbol} — {coin.name} ({priceLabel(coin.price)})
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <CoinSearchSelect
+          selectedCoin={selectedCoin}
+          onSelect={handleSelectCoin}
+          allowedCoinIds={type === "sell" ? holdings.map((holding) => holding.coinId) : undefined}
+          disabled={isPending}
+          label={type === "sell" ? "Select an asset you hold" : "Search the coin catalogue"}
+          placeholder={type === "sell" ? "Search your held assets..." : "Search any coin by name, symbol or ID..."}
+        />
 
         {selectedCoin && (
-          <div className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-3">
-            <CoinLogo
-              src={selectedCoin.logoUrl}
-              alt={selectedCoin.name}
-              size="md"
-            />
-
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-muted p-3">
+            <CoinLogo src={selectedCoin.logoUrl} alt={selectedCoin.name} size="md" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-text">
-                {selectedCoin.name}
-              </p>
-
+              <p className="truncate text-sm font-medium text-text">{selectedCoin.name}</p>
               <p className="text-xs text-secondary">
                 {type === "sell" && existingHolding
-                  ? `You hold ${formatQuantity(existingHolding.quantity)} ${existingHolding.symbol}`
-                  : selectedCoin.price === null
-                    ? "Market price unavailable — enter transaction price manually"
-                    : meta?.source === "live"
-                      ? `Live market price: ${formatPrice(selectedCoin.price)}`
-                      : `Indicative fallback price: ${formatPrice(selectedCoin.price)}`}
+                  ? `You hold ${formatQuantity(existingHolding.quantity)} ${existingHolding.symbol}. ${priceDescription}`
+                  : priceDescription}
               </p>
             </div>
+            {quoteMeta && (
+              <DataSourceBadge source={quoteMeta.source} fetchedAt={quoteMeta.fetchedAt} />
+            )}
+            {isFetchingQuote && !isLoadingQuote && (
+              <span className="text-xs text-secondary">Refreshing</span>
+            )}
           </div>
+        )}
+
+        {type === "sell" && selectedCoin && !existingHolding && (
+          <p role="alert" className="text-xs text-warning">
+            A sell transaction requires an existing holding for this asset.
+          </p>
         )}
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-2 block text-xs font-medium text-secondary">
+            <label htmlFor="transaction-quantity" className="mb-2 block text-xs font-medium text-secondary">
               Quantity
             </label>
-
             <input
+              id="transaction-quantity"
               type="number"
               name="quantity"
               step="any"
               min="0"
               required
               placeholder="0.5"
-              className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
             />
           </div>
-
           <div>
-            <label className="mb-2 block text-xs font-medium text-secondary">
+            <label htmlFor="transaction-price" className="mb-2 block text-xs font-medium text-secondary">
               Price per unit (USD)
             </label>
-
             <input
+              id="transaction-price"
               type="number"
               name="pricePerUnit"
               step="any"
               min="0"
               required
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              onChange={(event) => {
+                setPrice(event.target.value);
+                setPriceEdited(true);
+              }}
               placeholder="Enter execution price"
-              className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
             />
           </div>
         </div>
 
         <p className="text-xs text-secondary">
-          Record the actual execution price for the trade. A market quote
-          is only a suggestion and may differ from your execution.
+          Record the actual execution price for the trade. Only a live quote is prefilled;
+          cached and sample prices are never used as an execution-price suggestion.
         </p>
 
         <div>
-          <label className="mb-2 block text-xs font-medium text-secondary">
+          <label htmlFor="transaction-date" className="mb-2 block text-xs font-medium text-secondary">
             When
           </label>
-
           <input
+            id="transaction-date"
             type="datetime-local"
             name="executedAt"
-            className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
           />
-
           <p className="mt-1 text-xs text-secondary">
-            Leave blank to use the current time. Enter a date to backfill
-            a historical trade.
+            Leave blank to use the current time. Enter a date to backfill a historical trade.
           </p>
         </div>
 
         <div>
-          <label className="mb-2 block text-xs font-medium text-secondary">
+          <label htmlFor="transaction-notes" className="mb-2 block text-xs font-medium text-secondary">
             Notes (optional)
           </label>
-
           <input
+            id="transaction-notes"
             type="text"
             name="notes"
             maxLength={500}
             placeholder="e.g. DCA buy"
-            className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder-secondary focus:border-primary focus:outline-none"
           />
         </div>
 
         {state && "error" in state && (
-          <div className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
+          <div role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
             {state.error}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-white/5 pt-4">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleClose}
-            disabled={isPending}
-          >
+        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+          <Button type="button" variant="secondary" onClick={handleClose} disabled={isPending}>
             Cancel
           </Button>
-
           <Button
             type="submit"
             variant="primary"
-            disabled={isPending || !coinId}
+            disabled={isPending || !selectedCoin || (type === "sell" && !existingHolding)}
           >
             {isPending
               ? "Recording…"

@@ -37,7 +37,9 @@ function getPriceStatus(market?: MarketSnapshot): PriceStatus {
   if (!market || !isValidPrice(market.price)) return "unavailable";
 
   // Never assume a quote is live. Missing provenance is treated conservatively.
-  return market.source === "live" ? "live" : "fallback";
+  if (market.source === "live") return "live";
+  if (market.source === "cached") return "cached";
+  return "fallback";
 }
 
 /**
@@ -106,6 +108,9 @@ export function summarizePortfolio<T extends ValuationInput>(
   const liveHoldings = activeHoldings.filter(
     (holding) => holding.priceStatus === "live" && holding.currentValue !== null,
   );
+  const cachedHoldings = activeHoldings.filter(
+    (holding) => holding.priceStatus === "cached" && holding.currentValue !== null,
+  );
   const fallbackHoldings = activeHoldings.filter(
     (holding) => holding.priceStatus === "fallback" && holding.currentValue !== null,
   );
@@ -114,13 +119,18 @@ export function summarizePortfolio<T extends ValuationInput>(
   );
 
   const knownValue = sum(liveHoldings.map((holding) => holding.currentValue!));
-  const indicativeValue = sum(
-    fallbackHoldings.map((holding) => holding.currentValue!),
+  const cachedValue = sum(
+    cachedHoldings.map((holding) => holding.currentValue!),
   );
+  const indicativeValue =
+    cachedValue +
+    sum(fallbackHoldings.map((holding) => holding.currentValue!));
   const totalCost = sum(holdings.map((holding) => holding.costTotal));
 
   const hasCompleteValuation =
-    unavailableHoldings.length === 0 && fallbackHoldings.length === 0;
+    unavailableHoldings.length === 0 &&
+    cachedHoldings.length === 0 &&
+    fallbackHoldings.length === 0;
   const totalValue = hasCompleteValuation ? knownValue : null;
   const totalPnl = totalValue === null ? null : totalValue - totalCost;
   const totalPnlPercent =
@@ -150,12 +160,14 @@ export function summarizePortfolio<T extends ValuationInput>(
 
   const totalHoldings = activeHoldings.length;
   const pricedCount = liveHoldings.length;
+  const cachedCount = cachedHoldings.length;
   const fallbackCount = fallbackHoldings.length;
   const unavailableCount = unavailableHoldings.length;
 
   return {
     totalValue,
     knownValue,
+    cachedValue,
     indicativeValue,
     totalCost,
     totalPnl,
@@ -163,6 +175,7 @@ export function summarizePortfolio<T extends ValuationInput>(
     change24hValue,
     change24hPercent,
     pricedCount,
+    cachedCount,
     fallbackCount,
     unavailableCount,
     totalHoldings,

@@ -1,5 +1,5 @@
 import { fallbackMarkets } from "@/mock/api/fallback";
-import type { MarketCoin, MarketOrder } from "@/types/market";
+import type { CoinSearchCoin, MarketCoin, MarketOrder } from "@/types/market";
 
 export interface FallbackMarketsQuery {
   ids?: string[];
@@ -66,4 +66,29 @@ export function selectFallbackMarkets(
   const start = (query.page - 1) * query.per_page;
 
   return selected.slice(start, start + query.per_page);
+}
+
+/**
+ * Search only the bundled sample universe when CoinGecko is unavailable.
+ * The caller must keep the response provenance marked as "fallback".
+ */
+export function searchFallbackCoins(query: string): CoinSearchCoin[] {
+  const term = query.trim().toLowerCase();
+  if (term.length < 2) return [];
+
+  return fallbackMarkets
+    .filter((coin) =>
+      [coin.id, coin.name, coin.symbol].some((field) =>
+        field.toLowerCase().includes(term),
+      ),
+    )
+    .slice(0, 100)
+    .map((coin) => ({
+      id: coin.id,
+      name: coin.name,
+      symbol: coin.symbol.toUpperCase(),
+      apiSymbol: coin.symbol.toLowerCase(),
+      marketCapRank: coin.rank > 0 ? coin.rank : null,
+      logoUrl: coin.logoUrl.startsWith("http") ? coin.logoUrl : "",
+    }));
 }
