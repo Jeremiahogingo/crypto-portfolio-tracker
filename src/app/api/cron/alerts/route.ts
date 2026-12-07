@@ -130,6 +130,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       console.warn("[cron/alerts] QStash signature rejected", {
         reason: verification.reason,
         endpointConfigured: Boolean(serverEnv.qstashEndpointUrl),
+        // These are public deployment URLs, not credentials. Including them
+        // makes destination mismatches diagnosable without exposing secrets.
+        configuredEndpoint: serverEnv.qstashEndpointUrl ?? null,
+        vercelUrl: process.env.VERCEL_URL ?? null,
+        vercelBranchUrl: process.env.VERCEL_BRANCH_URL ?? null,
         currentSigningKeyConfigured: Boolean(serverEnv.qstashCurrentSigningKey),
         nextSigningKeyConfigured: Boolean(serverEnv.qstashNextSigningKey),
       });
