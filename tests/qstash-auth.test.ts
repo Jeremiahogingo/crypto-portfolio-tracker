@@ -98,7 +98,9 @@ test("rejects missing, malformed, or oversized signatures with explicit reasons"
 
 test("rejects an invalid signature", async () => {
   const signature = createSignature();
-  const tampered = `${signature.slice(0, -1)}${signature.endsWith("a") ? "b" : "a"}`;
+  const [header, payload, encodedSignature] = signature.split(".");
+  const changedFirstCharacter = encodedSignature[0] === "A" ? "B" : "A";
+  const tampered = `${header}.${payload}.${changedFirstCharacter}${encodedSignature.slice(1)}`;
 
   assert.deepEqual(await verify(tampered), {
     valid: false,
