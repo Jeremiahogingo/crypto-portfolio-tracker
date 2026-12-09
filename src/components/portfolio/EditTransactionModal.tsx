@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type FormEvent } from "react";
 
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -9,6 +9,31 @@ import {
   type TransactionActionResult,
 } from "@/lib/actions/transactions";
 import type { Transaction } from "@/db/schema";
+
+function normalizeLocalExecutionDate(event: FormEvent<HTMLFormElement>): void {
+  const form = event.currentTarget;
+  const localInput = form.elements.namedItem("executedAtLocal");
+  const utcInput = form.elements.namedItem("executedAt");
+
+  if (
+    !(localInput instanceof HTMLInputElement) ||
+    !(utcInput instanceof HTMLInputElement) ||
+    !localInput.value
+  ) {
+    return;
+  }
+
+  // datetime-local carries no timezone. Convert it in the browser so the
+  // server receives an unambiguous UTC instant.
+  const instant = new Date(localInput.value);
+
+  if (!Number.isFinite(instant.getTime())) {
+    event.preventDefault();
+    return;
+  }
+
+  utcInput.value = instant.toISOString();
+}
 
 interface EditTransactionModalProps {
   isOpen: boolean;
@@ -45,12 +70,17 @@ export default function EditTransactionModal({
       onClose={onClose}
       title={`Edit ${transaction.type === "buy" ? "buy" : "sell"} transaction`}
     >
-      <form action={formAction} className="space-y-4">
+      <form
+        action={formAction}
+        onSubmit={normalizeLocalExecutionDate}
+        className="space-y-4"
+      >
         <input
           type="hidden"
           name="transactionId"
           value={transaction.id}
         />
+        <input type="hidden" name="executedAt" defaultValue="" />
 
         <div className="rounded-lg border border-border bg-surface p-3">
           <p className="text-xs font-medium uppercase tracking-wide text-secondary">
@@ -140,7 +170,7 @@ export default function EditTransactionModal({
           </label>
           <input
             id="edit-transaction-date"
-            name="executedAt"
+            name="executedAtLocal"
             type="datetime-local"
             required
             defaultValue={toLocalDateTimeInput(transaction.executedAt)}

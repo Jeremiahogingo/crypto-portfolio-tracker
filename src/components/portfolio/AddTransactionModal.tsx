@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -15,6 +15,31 @@ import { useMarkets } from "@/hooks/useMarkets";
 import { formatPrice, formatQuantity } from "@/utils/format";
 import type { HoldingWithPrice } from "@/types/portfolio";
 import type { CoinSearchCoin } from "@/types/market";
+
+function normalizeLocalExecutionDate(event: FormEvent<HTMLFormElement>): void {
+  const form = event.currentTarget;
+  const localInput = form.elements.namedItem("executedAtLocal");
+  const utcInput = form.elements.namedItem("executedAt");
+
+  if (
+    !(localInput instanceof HTMLInputElement) ||
+    !(utcInput instanceof HTMLInputElement) ||
+    !localInput.value
+  ) {
+    return;
+  }
+
+  // datetime-local carries no timezone. Convert it in the browser so the
+  // server receives an unambiguous UTC instant.
+  const instant = new Date(localInput.value);
+
+  if (!Number.isFinite(instant.getTime())) {
+    event.preventDefault();
+    return;
+  }
+
+  utcInput.value = instant.toISOString();
+}
 
 interface AddTransactionModalProps {
   isOpen: boolean;
@@ -135,10 +160,15 @@ export default function AddTransactionModal({
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Record transaction">
-      <form action={formAction} className="space-y-4">
+      <form
+        action={formAction}
+        onSubmit={normalizeLocalExecutionDate}
+        className="space-y-4"
+      >
         <input type="hidden" name="coinId" value={selectedCoin?.id ?? ""} />
         <input type="hidden" name="symbol" value={selectedCoin?.symbol ?? ""} />
         <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="executedAt" defaultValue="" />
 
         <div>
           <p className="mb-2 block text-xs font-medium text-secondary">Type</p>
@@ -255,7 +285,7 @@ export default function AddTransactionModal({
           <input
             id="transaction-date"
             type="datetime-local"
-            name="executedAt"
+            name="executedAtLocal"
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none"
           />
           <p className="mt-1 text-xs text-secondary">
