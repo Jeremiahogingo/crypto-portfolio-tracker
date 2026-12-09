@@ -167,7 +167,7 @@ export default function EditTransactionModal({
         </div>
 
         <div className="rounded-lg border border-warning/20 bg-warning/5 px-3 py-2 text-xs text-secondary">
-          Saving replays this asset's full ledger. The change is rejected when
+          Saving replays the full asset ledger. The change is rejected when
           it would make a later sell exceed the available quantity. Position
           adjustments remain separate ledger events.
         </div>
