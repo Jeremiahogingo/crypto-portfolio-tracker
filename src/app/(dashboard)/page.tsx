@@ -17,17 +17,19 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const portfolio = await getDefaultPortfolio();
 
-  const [holdings, transactions] = portfolio
+  const [holdings, transactionPage] = portfolio
     ? await Promise.all([
         getHoldings(portfolio.id),
         getTransactions(portfolio.id),
       ])
-    : [[], []];
+    : [[], null];
 
   // Timeline is transaction-derived — no prices needed — so it can be
   // computed on the server. Pass the points array to the client chart,
   // which only handles rendering.
-  const investmentPoints = computeInvestmentTimeline(transactions);
+  const investmentPoints = computeInvestmentTimeline(
+    transactionPage?.items ?? []
+  );
 
   return (
     <div className="space-y-6">

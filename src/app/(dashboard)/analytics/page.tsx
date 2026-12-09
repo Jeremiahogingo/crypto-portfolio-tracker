@@ -24,7 +24,7 @@ export default async function AnalyticsPage() {
   const portfolio = await getDefaultPortfolio();
   if (!portfolio) redirect("/onboarding");
 
-  const [holdings, transactions] = await Promise.all([
+  const [holdings, transactionPage] = await Promise.all([
     getHoldings(portfolio.id),
     getTransactions(portfolio.id),
   ]);
@@ -32,7 +32,7 @@ export default async function AnalyticsPage() {
   return (
     <AnalyticsView
       initialHoldings={holdings}
-      initialTransactions={transactions}
+      initialTransactions={transactionPage.items}
     />
   );
 }
