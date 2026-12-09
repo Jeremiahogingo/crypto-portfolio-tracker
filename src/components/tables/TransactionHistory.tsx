@@ -11,6 +11,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import Badge from "@/components/ui/Badge";
 import SearchInput from "@/components/ui/SearchInput";
@@ -24,6 +25,10 @@ import type { Transaction } from "@/db/schema";
 
 interface TransactionHistoryProps {
   transactions: Transaction[];
+  page: number;
+  totalPages: number;
+  totalCount: number;
+  onEdit?: (transaction: Transaction) => void;
   onDelete?: (transaction: Transaction) => void;
 }
 
@@ -53,6 +58,10 @@ const TRANSACTION_VARIANTS: Record<
 
 export default function TransactionHistory({
   transactions,
+  page,
+  totalPages,
+  totalCount,
+  onEdit,
   onDelete,
 }: TransactionHistoryProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -106,14 +115,14 @@ export default function TransactionHistory({
           ))}
 
           <span className="text-xs text-secondary ml-2 whitespace-nowrap">
-            {filtered.length} of {transactions.length}
+            {filtered.length} of {transactions.length} on this page
           </span>
         </div>
 
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search by coin or note..."
+          placeholder="Search this page by coin or note..."
           className="w-full sm:w-56"
         />
       </div>
@@ -140,7 +149,7 @@ export default function TransactionHistory({
               <th className="text-right text-xs font-medium text-secondary uppercase tracking-wider py-3">
                 Date
               </th>
-              {onDelete && (
+              {(onEdit || onDelete) && (
                 <th className="text-right text-xs font-medium text-secondary uppercase tracking-wider py-3">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -152,7 +161,7 @@ export default function TransactionHistory({
             {filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={onDelete ? 7 : 6}
+                  colSpan={onEdit || onDelete ? 7 : 6}
                   className="py-12 text-center text-sm text-secondary"
                 >
                   No transactions match your filters.
@@ -214,22 +223,76 @@ export default function TransactionHistory({
                   {formatDateTime(transaction.executedAt)}
                 </td>
 
-                {onDelete && (
-                  <td className="text-right py-4">
-                    <button
-                      type="button"
-                      onClick={() => onDelete(transaction)}
-                      className="text-xs text-secondary hover:text-danger transition-colors"
-                      aria-label={`Delete ${TRANSACTION_LABELS[transaction.type]} of ${transaction.symbol}`}
-                    >
-                      Delete
-                    </button>
+                {(onEdit || onDelete) && (
+                  <td className="py-4">
+                    <div className="flex items-center justify-end gap-3">
+                      {onEdit && transaction.type !== "adjustment" && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(transaction)}
+                          className="text-xs text-secondary transition-colors hover:text-primary"
+                          aria-label={`Edit ${TRANSACTION_LABELS[transaction.type]} of ${transaction.symbol}`}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => onDelete(transaction)}
+                          className="text-xs text-secondary transition-colors hover:text-danger"
+                          aria-label={`Delete ${TRANSACTION_LABELS[transaction.type]} of ${transaction.symbol}`}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-secondary">
+          Page {page} of {totalPages} · {totalCount} transactions total.
+          Search and type filters apply to the current page.
+        </p>
+
+        {totalPages > 1 && (
+          <nav
+            aria-label="Transaction history pages"
+            className="flex items-center justify-end gap-2"
+          >
+            {page > 1 ? (
+              <Link
+                href={`/portfolio?transactionsPage=${page - 1}`}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:text-text"
+              >
+                Previous
+              </Link>
+            ) : (
+              <span className="rounded-lg border border-border px-3 py-1.5 text-xs text-secondary/50">
+                Previous
+              </span>
+            )}
+
+            {page < totalPages ? (
+              <Link
+                href={`/portfolio?transactionsPage=${page + 1}`}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:text-text"
+              >
+                Next
+              </Link>
+            ) : (
+              <span className="rounded-lg border border-border px-3 py-1.5 text-xs text-secondary/50">
+                Next
+              </span>
+            )}
+          </nav>
+        )}
       </div>
     </div>
   );

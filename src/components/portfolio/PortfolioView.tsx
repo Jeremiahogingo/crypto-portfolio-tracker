@@ -16,6 +16,7 @@ import HoldingsTable from "@/components/tables/HoldingsTable";
 import TransactionHistory from "@/components/tables/TransactionHistory";
 import AddHoldingModal from "./AddHoldingModal";
 import AddTransactionModal from "./AddTransactionModal";
+import EditTransactionModal from "./EditTransactionModal";
 import EditHoldingModal from "./EditHoldingModal";
 import DeleteHoldingModal from "./DeleteHoldingModal";
 import DeleteTransactionModal from "./DeleteTransactionModal";
@@ -31,12 +32,18 @@ import type { HoldingWithPrice } from "@/types/portfolio";
 interface PortfolioViewProps {
   initialHoldings: Holding[];
   initialTransactions: Transaction[];
+  transactionPage: {
+    page: number;
+    totalPages: number;
+    totalItems: number;
+  };
   portfolioName: string;
 }
 
 export default function PortfolioView({
   initialHoldings,
   initialTransactions,
+  transactionPage,
   portfolioName,
 }: PortfolioViewProps) {
   const { holdings, summary, isLoadingPrices } =
@@ -44,12 +51,14 @@ export default function PortfolioView({
 
   const [addHoldingOpen, setAddHoldingOpen] = useState(false);
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
-const [editTarget, setEditTarget] =
-  useState<HoldingWithPrice | null>(null);
-const [deleteHoldingTarget, setDeleteHoldingTarget] =
-  useState<HoldingWithPrice | null>(null);
-const [deleteTransactionTarget, setDeleteTransactionTarget] =
-  useState<Transaction | null>(null);
+  const [editTarget, setEditTarget] =
+    useState<HoldingWithPrice | null>(null);
+  const [editTransactionTarget, setEditTransactionTarget] =
+    useState<Transaction | null>(null);
+  const [deleteHoldingTarget, setDeleteHoldingTarget] =
+    useState<HoldingWithPrice | null>(null);
+  const [deleteTransactionTarget, setDeleteTransactionTarget] =
+    useState<Transaction | null>(null);
 
 
   const hasHoldings = summary.assetCount > 0;
@@ -247,6 +256,10 @@ const [deleteTransactionTarget, setDeleteTransactionTarget] =
 
         <TransactionHistory
           transactions={initialTransactions}
+          page={transactionPage.page}
+          totalPages={transactionPage.totalPages}
+          totalCount={transactionPage.totalItems}
+          onEdit={setEditTransactionTarget}
           onDelete={setDeleteTransactionTarget}
         />
       </Card>
@@ -272,6 +285,13 @@ const [deleteTransactionTarget, setDeleteTransactionTarget] =
         isOpen={Boolean(deleteHoldingTarget)}
         holding={deleteHoldingTarget}
         onClose={() => setDeleteHoldingTarget(null)}
+      />
+
+      <EditTransactionModal
+        key={editTransactionTarget?.id ?? "no-edit-target"}
+        isOpen={Boolean(editTransactionTarget)}
+        transaction={editTransactionTarget}
+        onClose={() => setEditTransactionTarget(null)}
       />
 
       <DeleteTransactionModal

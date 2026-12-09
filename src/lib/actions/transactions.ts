@@ -1,6 +1,6 @@
 // src/lib/actions/transactions.ts
 //
-// Server Actions for recording and deleting portfolio transactions.
+// Server Actions for recording, editing, and deleting portfolio transactions.
 //
 // Security:
 // - Every operation requires a verified Supabase session.
@@ -73,6 +73,25 @@ const AddTransactionSchema = z.object({
           Number.isFinite(timestamp) &&
           timestamp <= Date.now() + 60_000
         );
+      },
+      "Transaction date must be valid and cannot be in the future"
+    ),
+  notes: z.string().trim().max(500).optional(),
+});
+
+const UpdateTransactionSchema = z.object({
+  transactionId: z.string().uuid(),
+  type: z.enum(["buy", "sell"]),
+  quantity: z.string().trim().min(1, "Quantity is required."),
+  pricePerUnit: z.string().trim().min(1, "Price is required."),
+  executedAt: z
+    .string()
+    .trim()
+    .min(1, "Transaction date is required.")
+    .refine(
+      (value) => {
+        const timestamp = new Date(value).getTime();
+        return Number.isFinite(timestamp) && timestamp <= Date.now() + 60_000;
       },
       "Transaction date must be valid and cannot be in the future"
     ),
@@ -266,6 +285,185 @@ export async function addTransaction(
 
   revalidatePath("/", "layout");
 
+  return { success: true };
+}
+
+// --------------------------------------------------
+// Update transaction
+// --------------------------------------------------
+
+/**
+ * Correct an existing BUY or SELL ledger event.
+ *
+ * The asset identity and ledger sequence remain stable. The edited event is
+ * replayed in its new effective-date position while the portfolio lock is
+ * held. If the change makes a later sale invalid, PostgreSQL rolls the edit
+ * back together with the failed projection update.
+ *
+ * ADJUSTMENT events are intentionally immutable through this action. Users
+ * correct those through the holding-adjustment workflow instead.
+ */
+export async function updateTransaction(
+  formData: FormData
+): Promise<TransactionActionResult> {
+  const session = await getCurrentUser();
+
+  if (!session) return { error: "Not authenticated" };
+
+  const notesValue = formData.get("notes");
+  const parsed = UpdateTransactionSchema.safeParse({
+    transactionId: formData.get("transactionId"),
+    type: formData.get("type"),
+    quantity: formData.get("quantity"),
+    pricePerUnit: formData.get("pricePerUnit"),
+    executedAt: formData.get("executedAt"),
+    notes: typeof notesValue === "string" ? notesValue : undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "Invalid input",
+    };
+  }
+
+  let quantity: string;
+  let pricePerUnit: string;
+  let totalValue: string;
+
+  try {
+    const parsedQuantity = parseDecimalInput(
+      parsed.data.quantity,
+      "Quantity",
+      { allowZero: false, maximum: MAX_QUANTITY }
+    );
+    const parsedPrice = parseDecimalInput(
+      parsed.data.pricePerUnit,
+      "Price",
+      { allowZero: true, maximum: MAX_UNIT_PRICE }
+    );
+    const calculatedTotal = calculateTransactionTotal(
+      parsedQuantity,
+      parsedPrice
+    );
+
+    quantity = toDatabaseNumeric(parsedQuantity, "Quantity", MAX_QUANTITY);
+    pricePerUnit = toDatabaseNumeric(parsedPrice, "Price", MAX_UNIT_PRICE);
+    totalValue = toDatabaseNumeric(
+      calculatedTotal,
+      "Transaction total",
+      MAX_TOTAL_VALUE,
+      TOTAL_VALUE_SCALE
+    );
+  } catch (error) {
+    return {
+      error:
+        getValidationError(error) ??
+        "The supplied transaction values are invalid.",
+    };
+  }
+
+  const transactionId = parsed.data.transactionId;
+  const userId = session.auth.id;
+  const executedDate = new Date(parsed.data.executedAt);
+
+  try {
+    await db.transaction(async (tx) => {
+      // Resolve the portfolio without locking the transaction row first.
+      const [candidate] = await tx
+        .select({ portfolioId: transactions.portfolioId })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.id, transactionId),
+            eq(transactions.userId, userId)
+          )
+        )
+        .limit(1);
+
+      if (!candidate) throw new Error("TRANSACTION_NOT_FOUND");
+
+      await lockPortfolioForMutation(tx, candidate.portfolioId, userId);
+
+      // Re-read after the portfolio lock; the row may have changed while
+      // this request waited for another ledger mutation.
+      const [target] = await tx
+        .select({
+          id: transactions.id,
+          portfolioId: transactions.portfolioId,
+          coinId: transactions.coinId,
+          symbol: transactions.symbol,
+          type: transactions.type,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.id, transactionId),
+            eq(transactions.userId, userId),
+            eq(transactions.portfolioId, candidate.portfolioId)
+          )
+        )
+        .limit(1);
+
+      if (!target) throw new Error("TRANSACTION_NOT_FOUND");
+      if (target.type === "adjustment") {
+        throw new Error("ADJUSTMENT_EVENT_IMMUTABLE");
+      }
+
+      const [updated] = await tx
+        .update(transactions)
+        .set({
+          type: parsed.data.type,
+          quantity,
+          pricePerUnit,
+          totalValue,
+          executedAt: executedDate,
+          notes: parsed.data.notes?.trim() || null,
+        })
+        .where(
+          and(
+            eq(transactions.id, target.id),
+            eq(transactions.userId, userId),
+            eq(transactions.portfolioId, target.portfolioId)
+          )
+        )
+        .returning({ id: transactions.id });
+
+      if (!updated) throw new Error("TRANSACTION_NOT_FOUND");
+
+      // Replay the full asset ledger. Any oversell aborts and rolls back
+      // both this update and the derived holding projection.
+      await recomputeHolding(
+        tx,
+        target.portfolioId,
+        userId,
+        target.coinId,
+        target.symbol
+      );
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+
+    if (message === "TRANSACTION_NOT_FOUND") {
+      return { error: "Transaction not found." };
+    }
+    if (message === "ADJUSTMENT_EVENT_IMMUTABLE") {
+      return {
+        error:
+          "Position adjustments cannot be edited as trades. Use Edit holding to record a new correction.",
+      };
+    }
+    if (message.includes("Cannot sell")) {
+      return {
+        error:
+          "This edit would make a later sell exceed the available quantity. Adjust or delete the later sell first.",
+      };
+    }
+
+    console.error("[updateTransaction] failed", error);
+    return { error: "Failed to update transaction. Please try again." };
+  }
+
+  revalidatePath("/", "layout");
   return { success: true };
 }
 

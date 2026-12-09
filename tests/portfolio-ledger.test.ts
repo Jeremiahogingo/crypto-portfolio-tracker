@@ -263,3 +263,25 @@ test("maximum transaction value fits NUMERIC(48,16)", () => {
   assert.equal(maximum.decimalPlaces(), TOTAL_VALUE_SCALE);
   assert.equal(maximum.toFixed(TOTAL_VALUE_SCALE), MAX_TOTAL_VALUE);
 });
+
+
+test("an edited buy event is replayed with its corrected values", () => {
+  const editedBuy = event("buy", "3.00000000", "12.00000000");
+  const laterSell = event("sell", "1.00000000", "15.00000000");
+
+  const position = replayLedger([editedBuy, laterSell], "TST");
+
+  assert.equal(position.quantity.toFixed(8), "2.00000000");
+  assert.equal(position.costBasis.toFixed(8), "12.00000000");
+  assert.equal(position.totalCost.toFixed(8), "24.00000000");
+});
+
+test("an edited buy that underfunds a later sell is rejected by ledger replay", () => {
+  const editedBuy = event("buy", "1.00000000", "12.00000000");
+  const laterSell = event("sell", "2.00000000", "15.00000000");
+
+  assert.throws(
+    () => replayLedger([editedBuy, laterSell], "TST"),
+    /Cannot sell/
+  );
+});

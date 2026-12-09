@@ -2,7 +2,7 @@
 //
 // Dashboard — server component.
 
-import { getDefaultPortfolio, getHoldings, getTransactions } from "@/lib/portfolio/queries";
+import { getAllTransactions, getDefaultPortfolio, getHoldings } from "@/lib/portfolio/queries";
 import PortfolioSnapshot from "@/components/dashboard/PortfolioSnapshot";
 import HoldingsPreview from "@/components/dashboard/HoldingsPreview";
 import AllocationWidget from "@/components/dashboard/AllocationWidget";
@@ -20,7 +20,7 @@ export default async function DashboardPage() {
   const [holdings, transactions] = portfolio
     ? await Promise.all([
         getHoldings(portfolio.id),
-        getTransactions(portfolio.id),
+        getAllTransactions(portfolio.id),
       ])
     : [[], []];
 

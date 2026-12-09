@@ -9,9 +9,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import {
+  getAllTransactions,
   getDefaultPortfolio,
   getHoldings,
-  getTransactions,
 } from "@/lib/portfolio/queries";
 import AnalyticsView from "@/components/analytics/AnalyticsView";
 
@@ -26,7 +26,7 @@ export default async function AnalyticsPage() {
 
   const [holdings, transactions] = await Promise.all([
     getHoldings(portfolio.id),
-    getTransactions(portfolio.id),
+    getAllTransactions(portfolio.id),
   ]);
 
   return (

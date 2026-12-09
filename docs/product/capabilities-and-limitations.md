@@ -28,8 +28,16 @@ UI/action selection flow before describing full multi-portfolio switching as a
 user-facing capability.
 
 The ledger supports BUY, SELL, and ADJUSTMENT. A holding is a derived current
-position. A manual correction is kept as an adjustment event; zero quantity
-closes the projection but retains history.
+position. Users can edit or delete BUY/SELL events; each change runs under a
+portfolio lock and replays the asset ledger. An edit that makes a later sale
+invalid is rejected and rolled back. ADJUSTMENT events are corrected through
+the holding workflow rather than edited as trades. A manual correction is kept
+as an adjustment event; zero quantity closes the projection but retains history.
+
+Transaction history is fetched in owner-scoped pages of 100 records. Search and
+type filters apply to the currently displayed page. Portfolio-wide analytics
+and cumulative investment timelines use the full ledger, not just the visible
+history page. Multiple-portfolio selection is not yet a user-facing capability.
 
 ## 3. Market and news information
 

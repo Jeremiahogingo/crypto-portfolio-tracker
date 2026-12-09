@@ -17,25 +17,89 @@
 // resets between requests). Module-level memoization would be a data leak.
 
 import { cache } from "react";
-import { eq, and } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { portfolios, holdings, type Portfolio, type Holding } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { desc } from "drizzle-orm";
 import { transactions, type Transaction } from "@/db/schema";
 
 /**
- * Transaction history for a portfolio, newest first.
- *
- * Capped at 100 — enough for the UI to feel complete without pagination,
- * small enough that the payload stays cheap. Real-time filtering (by coin,
- * by type) happens client-side; Phase 4 will add server-side pagination
- * if it's ever needed.
- *
- * Same user-scoping discipline as getHoldings: filter by userId AND
- * portfolioId. RLS doesn't apply to the Drizzle path.
+ * A bounded page of transaction history, scoped to the authenticated owner
+ * and selected portfolio.
  */
+export interface TransactionPage {
+  items: Transaction[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+const TRANSACTION_PAGE_SIZE = 100;
+
 export const getTransactions = cache(
+  async (
+    portfolioId: string,
+    requestedPage = 1
+  ): Promise<TransactionPage> => {
+    const session = await getCurrentUser();
+    if (!session) {
+      return {
+        items: [],
+        page: 1,
+        pageSize: TRANSACTION_PAGE_SIZE,
+        totalItems: 0,
+        totalPages: 1,
+      };
+    }
+
+    const where = and(
+      eq(transactions.portfolioId, portfolioId),
+      eq(transactions.userId, session.auth.id)
+    );
+
+    const [countResult] = await db
+      .select({ totalItems: count() })
+      .from(transactions)
+      .where(where);
+
+    const totalItems = Number(countResult?.totalItems ?? 0);
+    const totalPages = Math.max(
+      1,
+      Math.ceil(totalItems / TRANSACTION_PAGE_SIZE)
+    );
+    const safeRequestedPage =
+      Number.isSafeInteger(requestedPage) && requestedPage > 0
+        ? requestedPage
+        : 1;
+    const page = Math.min(safeRequestedPage, totalPages);
+
+    const items = await db
+      .select()
+      .from(transactions)
+      .where(where)
+      .orderBy(desc(transactions.executedAt), desc(transactions.ledgerSequence))
+      .limit(TRANSACTION_PAGE_SIZE)
+      .offset((page - 1) * TRANSACTION_PAGE_SIZE);
+
+    return {
+      items,
+      page,
+      pageSize: TRANSACTION_PAGE_SIZE,
+      totalItems,
+      totalPages,
+    };
+  }
+);
+
+/**
+ * Full transaction ledger for portfolio-wide analytics.
+ *
+ * Unlike the paginated history view, this returns every ledger event so
+ * lifetime invested totals and cumulative monthly charts never silently
+ * omit older transactions. Always scope both owner and portfolio.
+ */
+export const getAllTransactions = cache(
   async (portfolioId: string): Promise<Transaction[]> => {
     const session = await getCurrentUser();
     if (!session) return [];
@@ -49,8 +113,7 @@ export const getTransactions = cache(
           eq(transactions.userId, session.auth.id)
         )
       )
-      .orderBy(desc(transactions.executedAt))
-      .limit(100);
+      .orderBy(asc(transactions.executedAt), asc(transactions.ledgerSequence));
   }
 );
 
