@@ -55,7 +55,9 @@ The system emphasizes:
 
 - Maintain a user's cryptocurrency holdings and position details.
 - Record purchases and sales in a transaction ledger.
+- Edit or delete existing buy/sell events; each change replays the asset ledger and rolls back if a later sale becomes invalid.
 - Correct a position through an adjustment event without deleting earlier trade history.
+- Browse transaction history in owner-scoped pages of 100 records.
 - Reconstruct the current holding from the ordered ledger.
 - View portfolio value and unrealized performance using current market prices.
 
