@@ -2,7 +2,7 @@
 //
 // Dashboard — server component.
 
-import { getDefaultPortfolio, getHoldings, getTransactions } from "@/lib/portfolio/queries";
+import { getAllTransactions, getDefaultPortfolio, getHoldings } from "@/lib/portfolio/queries";
 import PortfolioSnapshot from "@/components/dashboard/PortfolioSnapshot";
 import HoldingsPreview from "@/components/dashboard/HoldingsPreview";
 import AllocationWidget from "@/components/dashboard/AllocationWidget";
@@ -17,19 +17,17 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const portfolio = await getDefaultPortfolio();
 
-  const [holdings, transactionPage] = portfolio
+  const [holdings, transactions] = portfolio
     ? await Promise.all([
         getHoldings(portfolio.id),
-        getTransactions(portfolio.id),
+        getAllTransactions(portfolio.id),
       ])
-    : [[], null];
+    : [[], []];
 
   // Timeline is transaction-derived — no prices needed — so it can be
   // computed on the server. Pass the points array to the client chart,
   // which only handles rendering.
-  const investmentPoints = computeInvestmentTimeline(
-    transactionPage?.items ?? []
-  );
+  const investmentPoints = computeInvestmentTimeline(transactions);
 
   return (
     <div className="space-y-6">

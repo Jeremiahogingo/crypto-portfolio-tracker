@@ -35,8 +35,9 @@ the holding workflow rather than edited as trades. A manual correction is kept
 as an adjustment event; zero quantity closes the projection but retains history.
 
 Transaction history is fetched in owner-scoped pages of 100 records. Search and
-type filters apply to the currently displayed page. Multiple-portfolio
-selection is not yet a user-facing capability.
+type filters apply to the currently displayed page. Portfolio-wide analytics
+and cumulative investment timelines use the full ledger, not just the visible
+history page. Multiple-portfolio selection is not yet a user-facing capability.
 
 ## 3. Market and news information
 

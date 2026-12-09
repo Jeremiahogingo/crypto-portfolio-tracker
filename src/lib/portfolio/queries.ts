@@ -17,7 +17,7 @@
 // resets between requests). Module-level memoization would be a data leak.
 
 import { cache } from "react";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { portfolios, holdings, type Portfolio, type Holding } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -89,6 +89,31 @@ export const getTransactions = cache(
       totalItems,
       totalPages,
     };
+  }
+);
+
+/**
+ * Full transaction ledger for portfolio-wide analytics.
+ *
+ * Unlike the paginated history view, this returns every ledger event so
+ * lifetime invested totals and cumulative monthly charts never silently
+ * omit older transactions. Always scope both owner and portfolio.
+ */
+export const getAllTransactions = cache(
+  async (portfolioId: string): Promise<Transaction[]> => {
+    const session = await getCurrentUser();
+    if (!session) return [];
+
+    return db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.portfolioId, portfolioId),
+          eq(transactions.userId, session.auth.id)
+        )
+      )
+      .orderBy(asc(transactions.executedAt), asc(transactions.ledgerSequence));
   }
 );
 
