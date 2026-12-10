@@ -21,7 +21,18 @@ export default function Navbar({ user, unreadCount, onMenuToggle }: NavbarProps)
     ids: TICKER_IDS,
     per_page: TICKER_IDS.length,
   });
+
+  const isLive = meta?.source === "live";
+  const isCached = meta?.source === "cached";
   const isFallback = meta?.source === "fallback";
+  const isIndicative = isCached || isFallback;
+  const feedLabel = isLive
+    ? "Live market feed"
+    : isCached
+      ? "Cached quotes"
+      : isFallback
+        ? "Sample data"
+        : "Checking feed";
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur-xl">
@@ -49,22 +60,28 @@ export default function Navbar({ user, unreadCount, onMenuToggle }: NavbarProps)
             {!isLoading && coins.map((coin) => (
               <div
                 key={coin.id}
-                title={isFallback ? "Indicative fallback market data; not a live quote" : "Market data"}
+                title={
+                  isLive
+                    ? "Verified live market movement"
+                    : isCached
+                      ? "Previously fetched market data; it may be stale"
+                      : isFallback
+                        ? "Indicative sample data; not a current market quote"
+                        : "Market data source unavailable"
+                }
                 className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5"
               >
                 <span className="text-[11px] font-semibold tracking-wide text-secondary">{coin.symbol}</span>
                 <span className={`text-xs font-semibold tabular-nums ${
-                  coin.change24h === null
+                  coin.change24h === null || !isLive
                     ? "text-secondary"
-                    : isFallback
-                      ? "text-warning"
-                      : coin.change24h >= 0
-                        ? "text-success"
-                        : "text-danger"
+                    : coin.change24h >= 0
+                      ? "text-success"
+                      : "text-danger"
                 }`}>
                   {coin.change24h === null
                     ? "—"
-                    : `${isFallback ? "≈ " : ""}${formatPercent(coin.change24h)}`}
+                    : `${isIndicative ? "≈ " : ""}${formatPercent(coin.change24h)}`}
                 </span>
               </div>
             ))}
@@ -73,10 +90,12 @@ export default function Navbar({ user, unreadCount, onMenuToggle }: NavbarProps)
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <span
             className="hidden items-center gap-2 text-[11px] text-secondary xl:inline-flex"
-            title={isFallback ? "Market sample data is displayed" : "Market ticker status"}
+            title="Market quote provenance"
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${isFallback ? "bg-warning" : "bg-success"}`} />
-            {isFallback ? "Indicative data" : "Market feed"}
+            <span className={`h-1.5 w-1.5 rounded-full ${
+              isLive ? "bg-success" : isFallback ? "bg-warning" : "bg-muted"
+            }`} />
+            {feedLabel}
           </span>
           <ThemeToggle />
           <Link
