@@ -1,15 +1,11 @@
-// src/components/layout/Navbar.tsx
-//
-// Client navigation bar. User-specific notification summary is supplied by
-// the authenticated server layout; market ticker remains client queried.
-
 "use client";
 
+import { Bell, Menu, Search } from "lucide-react";
+import Link from "next/link";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import Skeleton from "@/components/ui/Skeleton";
 import { useMarkets } from "@/hooks/useMarkets";
 import { formatPercent } from "@/utils/format";
-import Link from "next/link";
 import type { ShellUser } from "./DashboardShell";
 
 interface NavbarProps {
@@ -28,69 +24,78 @@ export default function Navbar({ user, unreadCount, onMenuToggle }: NavbarProps)
   const isFallback = meta?.source === "fallback";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/5 bg-surface/80 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between px-4 lg:px-6">
-        <div className="flex items-center gap-4">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur-xl">
+      <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-4">
           <button
+            type="button"
             onClick={onMenuToggle}
-            className="p-2 text-secondary hover:text-text lg:hidden"
-            aria-label="Open menu"
+            className="rounded-lg p-2 text-secondary transition-colors hover:bg-surface-muted hover:text-text lg:hidden"
+            aria-label="Open navigation menu"
           >
-            ☰
+            <Menu size={20} />
           </button>
-          <div className="hidden items-center gap-4 sm:flex">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search cryptocurrencies..."
-                className="w-64 rounded-lg border border-white/5 bg-surface py-2 pl-10 pr-4 text-sm text-text placeholder-secondary transition-colors focus:border-primary focus:outline-none"
-              />
-              <span className="absolute left-3 top-2.5 text-sm text-secondary">🔍</span>
-            </div>
-            <div className="hidden items-center gap-2 md:flex">
-              {isLoading && [0, 1].map((index) => (
-                <Skeleton key={index} className="h-7 w-20 rounded-full" />
-              ))}
-              {!isLoading && coins.map((coin) => (
-                <div
-                  key={coin.id}
-                  title={isFallback ? "Indicative fallback market data" : "Market data"}
-                  className="flex items-center gap-1 rounded-full border border-white/5 bg-surface px-3 py-1"
-                >
-                  <span className="text-sm font-medium text-text">{coin.symbol}</span>
-                  <span className={`text-xs font-medium ${
-                    coin.change24h === null
-                      ? "text-secondary"
-                      : isFallback
-                        ? "text-warning"
-                        : coin.change24h >= 0
-                          ? "text-success"
-                          : "text-danger"
-                  }`}>
-                    {coin.change24h === null
-                      ? "—"
-                      : `${isFallback ? "≈ " : ""}${formatPercent(coin.change24h)}`}
-                  </span>
-                </div>
-              ))}
-            </div>
+          <Link
+            href="/markets"
+            className="hidden items-center gap-2 rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-primary/40 hover:text-text sm:inline-flex"
+          >
+            <Search size={14} />
+            Explore markets
+          </Link>
+          <div className="hidden items-center gap-2 md:flex">
+            {isLoading && [0, 1].map((index) => (
+              <Skeleton key={index} className="h-8 w-24 rounded-lg" />
+            ))}
+            {!isLoading && coins.map((coin) => (
+              <div
+                key={coin.id}
+                title={isFallback ? "Indicative fallback market data; not a live quote" : "Market data"}
+                className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5"
+              >
+                <span className="text-[11px] font-semibold tracking-wide text-secondary">{coin.symbol}</span>
+                <span className={`text-xs font-semibold tabular-nums ${
+                  coin.change24h === null
+                    ? "text-secondary"
+                    : isFallback
+                      ? "text-warning"
+                      : coin.change24h >= 0
+                        ? "text-success"
+                        : "text-danger"
+                }`}>
+                  {coin.change24h === null
+                    ? "—"
+                    : `${isFallback ? "≈ " : ""}${formatPercent(coin.change24h)}`}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <span
+            className="hidden items-center gap-2 text-[11px] text-secondary xl:inline-flex"
+            title={isFallback ? "Market sample data is displayed" : "Market ticker status"}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${isFallback ? "bg-warning" : "bg-success"}`} />
+            {isFallback ? "Indicative data" : "Market feed"}
+          </span>
           <ThemeToggle />
           <Link
             href="/notifications"
-            className="relative p-2 text-secondary hover:text-text"
+            className="relative rounded-lg p-2 text-secondary transition-colors hover:bg-surface-muted hover:text-text"
             aria-label={`Notifications, ${unreadCount} unread`}
           >
-            🔔
+            <Bell size={18} />
             {unreadCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </Link>
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-sm font-medium">
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-primary/25 bg-primary/12 text-[11px] font-semibold text-primary"
+            title={user.displayName}
+            aria-label={user.displayName}
+          >
             {user.initials}
           </div>
         </div>

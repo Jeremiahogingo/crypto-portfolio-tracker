@@ -16,22 +16,28 @@ export default function StatCard({
   change,
   icon = "📊",
   positive = true,
-  gradientBorder = true,
+  gradientBorder = false,
 }: StatCardProps) {
   return (
-    <Card hover gradientBorder={gradientBorder}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-secondary">{title}</p>
-          <p className="text-2xl font-bold text-text mt-1">{value}</p>
+    <Card hover gradientBorder={gradientBorder} className="min-w-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary">
+            {title}
+          </p>
+          <p className="mt-2 break-words text-[25px] font-semibold leading-tight tracking-[-0.035em] text-text tabular-nums">
+            {value}
+          </p>
+          {change && (
+            <div className="mt-3">
+              <Badge variant={positive ? "success" : "danger"}>{change}</Badge>
+            </div>
+          )}
         </div>
-        <span className="text-2xl opacity-50">{icon}</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-lg">
+          {icon}
+        </span>
       </div>
-      {change && (
-        <div className="mt-3">
-          <Badge variant={positive ? "success" : "danger"}>{change}</Badge>
-        </div>
-      )}
     </Card>
   );
 }

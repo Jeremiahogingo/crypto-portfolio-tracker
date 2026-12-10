@@ -1,122 +1,79 @@
-
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
-
-/* -------------------------------------------------------
-   Tailwind CSS v4 design tokens
-   ------------------------------------------------------- */
 
 @theme inline {
   --color-background: var(--app-background);
   --color-surface: var(--app-surface);
   --color-surface-muted: var(--app-surface-muted);
   --color-surface-elevated: var(--app-surface-elevated);
-
   --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-primary-ink: var(--app-primary-ink);
   --color-success: var(--app-success);
   --color-danger: var(--app-danger);
   --color-warning: var(--app-warning);
-
   --color-text: var(--app-text);
   --color-secondary: var(--app-secondary);
-
+  --color-muted: var(--app-muted);
   --color-border: var(--app-border);
   --color-border-strong: var(--app-border-strong);
-
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
 }
-
-/* -------------------------------------------------------
-   Light theme
-   ------------------------------------------------------- */
 
 :root {
   color-scheme: light;
-
-  --app-background: #F4F7FC;
-
-  --app-surface: #FFFFFF;
-  --app-surface-muted: #F1F5F9;
-  --app-surface-elevated: #FFFFFF;
-
-  --app-hover: #EAF0F8;
-
-  --app-border: #E2E8F0;
-  --app-border-strong: #CBD5E1;
-
-  --app-primary: #2563EB;
-  --app-primary-hover: #1D4ED8;
-
-  --app-success: #15803D;
-  --app-danger: #DC2626;
-  --app-warning: #B45309;
-
-  --app-text: #0F172A;
-  --app-secondary: #64748B;
-  --app-muted: #94A3B8;
-
-  --app-chart-grid: rgba(100, 116, 139, 0.18);
-
-  --app-tooltip-bg: #0F172A;
-  --app-tooltip-text: #F8FAFC;
-
-  --app-overlay: rgba(15, 23, 42, 0.52);
-
-  --app-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 8px 24px rgba(15, 23, 42, 0.05);
+  --app-background: #f3f4f6;
+  --app-surface: #ffffff;
+  --app-surface-muted: #f6f7f9;
+  --app-surface-elevated: #ffffff;
+  --app-hover: #eef1f4;
+  --app-border: #e2e5ea;
+  --app-border-strong: #cdd2d9;
+  --app-primary: #0e7a56;
+  --app-primary-hover: #0b6648;
+  --app-primary-ink: #ffffff;
+  --app-success: #17894f;
+  --app-danger: #c9423a;
+  --app-warning: #a66a1d;
+  --app-text: #15181c;
+  --app-secondary: #646d78;
+  --app-muted: #9aa2ac;
+  --app-chart-grid: rgba(100, 109, 120, 0.16);
+  --app-tooltip-bg: #171b20;
+  --app-tooltip-text: #f4f6f8;
+  --app-overlay: rgba(12, 16, 20, 0.48);
+  --app-shadow: 0 1px 2px rgba(12, 16, 20, 0.035), 0 8px 24px rgba(12, 16, 20, 0.035);
 }
-
-/* -------------------------------------------------------
-   Dark theme
-   ------------------------------------------------------- */
 
 :root.dark {
   color-scheme: dark;
-
-  --app-background: #0B1220;
-
-  --app-surface: #111827;
-  --app-surface-muted: #182235;
-  --app-surface-elevated: #1B2940;
-
-  --app-hover: #22314A;
-
-  --app-border: #273449;
-  --app-border-strong: #3B4B63;
-
-  --app-primary: #3B82F6;
-  --app-primary-hover: #60A5FA;
-
-  --app-success: #4ADE80;
-  --app-danger: #F87171;
-  --app-warning: #FBBF24;
-
-  --app-text: #F8FAFC;
-  --app-secondary: #A0AEC0;
-  --app-muted: #718096;
-
-  --app-chart-grid: rgba(148, 163, 184, 0.14);
-
-  --app-tooltip-bg: #111827;
-  --app-tooltip-text: #F8FAFC;
-
-  --app-overlay: rgba(0, 0, 0, 0.68);
-
-  --app-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.20),
-    0 12px 32px rgba(0, 0, 0, 0.20);
+  --app-background: #0b0d10;
+  --app-surface: #131619;
+  --app-surface-muted: #1a1e23;
+  --app-surface-elevated: #20262d;
+  --app-hover: #20262d;
+  --app-border: #242a31;
+  --app-border-strong: #343d47;
+  --app-primary: #7ee0b4;
+  --app-primary-hover: #9aeac7;
+  --app-primary-ink: #062218;
+  --app-success: #4cc98a;
+  --app-danger: #f26b63;
+  --app-warning: #e7b45b;
+  --app-text: #eceef1;
+  --app-secondary: #8c949e;
+  --app-muted: #5b636d;
+  --app-chart-grid: rgba(140, 148, 158, 0.14);
+  --app-tooltip-bg: #20262d;
+  --app-tooltip-text: #eceef1;
+  --app-overlay: rgba(0, 0, 0, 0.7);
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 12px 32px rgba(0, 0, 0, 0.16);
 }
-
-/* -------------------------------------------------------
-   Application base
-   ------------------------------------------------------- */
 
 html {
   min-height: 100%;
   background: var(--app-background);
-  color-scheme: light;
 }
 
 html.dark {
@@ -127,11 +84,9 @@ body {
   min-height: 100vh;
   background: var(--app-background);
   color: var(--app-text);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-
-  transition:
-    background-color 180ms ease,
-    color 180ms ease;
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 button,
@@ -150,7 +105,7 @@ button:disabled {
 }
 
 ::selection {
-  background: rgba(59, 130, 246, 0.22);
+  background: color-mix(in srgb, var(--app-primary) 28%, transparent);
   color: var(--app-text);
 }
 
@@ -158,14 +113,6 @@ button:disabled {
   outline: 2px solid var(--app-primary);
   outline-offset: 3px;
 }
-
-/* -------------------------------------------------------
-   Compatibility layer for the existing component classes
-
-   These rules allow existing border-white/bg-white utilities
-   to adapt to light mode without requiring every component
-   to be rewritten immediately.
-   ------------------------------------------------------- */
 
 :root:not(.dark) [class*="border-white/"] {
   border-color: var(--app-border) !important;
@@ -182,10 +129,6 @@ button:disabled {
 :root:not(.dark) [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
   border-color: var(--app-border);
 }
-
-/* -------------------------------------------------------
-   Scrollbars
-   ------------------------------------------------------- */
 
 * {
   scrollbar-width: thin;
@@ -209,10 +152,6 @@ button:disabled {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--app-secondary);
 }
-
-/* -------------------------------------------------------
-   Accessibility and motion
-   ------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
   *,

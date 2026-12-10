@@ -1,4 +1,3 @@
-//src/components/ui/Button.tsx
 "use client";
 
 import React from "react";
@@ -14,19 +13,19 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary hover:bg-blue-600 text-white shadow-lg shadow-primary/20",
+    "border border-primary bg-primary text-primary-ink hover:bg-primary-hover hover:border-primary-hover",
   secondary:
-    "bg-surface border border-white/10 text-text hover:bg-white/5",
+    "border border-border bg-surface-muted text-text hover:border-border-strong hover:bg-surface-elevated",
   danger:
-    "bg-danger/10 border border-danger/20 text-danger hover:bg-danger/20",
+    "border border-danger/25 bg-danger/10 text-danger hover:bg-danger/15",
   ghost:
-    "bg-transparent text-secondary hover:text-text hover:bg-surface",
+    "border border-transparent bg-transparent text-secondary hover:bg-surface-muted hover:text-text",
 };
 
 const sizeStyles = {
-  sm: "px-3 py-1.5 text-xs rounded-lg",
-  md: "px-4 py-2 text-sm rounded-lg",
-  lg: "px-6 py-3 text-base rounded-xl",
+  sm: "min-h-8 rounded-lg px-3 py-1.5 text-xs",
+  md: "min-h-10 rounded-xl px-4 py-2 text-sm",
+  lg: "min-h-11 rounded-xl px-5 py-2.5 text-sm",
 };
 
 export default function Button({
@@ -38,7 +37,7 @@ export default function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50 disabled:cursor-not-allowed ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
       {...props}
     >
       {children}

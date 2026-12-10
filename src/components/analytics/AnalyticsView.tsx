@@ -1,24 +1,8 @@
-// src/components/analytics/AnalyticsView.tsx
-//
-// Client orchestrator for the Analytics page.
-//
-// All analytics computations run here (client-side) because they depend on
-// live prices — the same reason the Portfolio and Dashboard views are
-// client components. The transaction-derived charts (timeline, activity)
-// technically could run server-side, but keeping them here means one
-// canonical render path and one update trigger (price refresh) instead of
-// two. Small pure functions, no network — the cost of running them
-// client-side is nanoseconds.
-//
-// Ordering of useMemo calls mirrors the data dependency graph:
-//   holdings ← prices ← prices hook
-//   summary, performance, concentration ← holdings
-//   timeline, activity ← transactions (independent of prices)
-
 "use client";
 
 import { useMemo } from "react";
 import Card from "@/components/ui/Card";
+import PageHeader from "@/components/ui/PageHeader";
 import AnalyticsSummary from "@/components/charts/AnalyticsSummary";
 import InvestmentTimelineChart from "@/components/charts/InvestmentTimelineChart";
 import MonthlyActivityChart from "@/components/charts/MonthlyActivityChart";
@@ -47,66 +31,54 @@ export default function AnalyticsView({
 
   const summary = useMemo(
     () => computeAnalyticsSummary(holdings, initialTransactions),
-    [holdings, initialTransactions]
+    [holdings, initialTransactions],
   );
-
   const investmentPoints = useMemo(
     () => computeInvestmentTimeline(initialTransactions),
-    [initialTransactions]
+    [initialTransactions],
   );
-
   const activityPoints = useMemo(
     () => computeMonthlyActivity(initialTransactions),
-    [initialTransactions]
+    [initialTransactions],
   );
-
   const performanceEntries = useMemo(
     () => computeAssetPerformance(holdings),
-    [holdings]
+    [holdings],
   );
-
   const concentrationEntries = useMemo(
     () => computeConcentration(holdings, 8),
-    [holdings]
+    [holdings],
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-text">Analytics</h1>
-        {isLoadingPrices && (
-          <span className="text-xs text-secondary">Updating prices…</span>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Insights"
+        title="Analytics"
+        description="Understand portfolio performance, investment activity and asset concentration."
+        actions={isLoadingPrices ? <span role="status" className="text-xs text-secondary">Updating prices…</span> : undefined}
+      />
 
       <AnalyticsSummary summary={summary} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
-          <h3 className="text-sm font-semibold text-text mb-4">
-            Investment Timeline
-          </h3>
+          <h2 className="mb-4 text-sm font-semibold text-text">Investment timeline</h2>
           <InvestmentTimelineChart points={investmentPoints} />
         </Card>
         <Card>
-          <h3 className="text-sm font-semibold text-text mb-4">
-            Monthly Activity
-          </h3>
+          <h2 className="mb-4 text-sm font-semibold text-text">Monthly activity</h2>
           <MonthlyActivityChart points={activityPoints} />
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
-          <h3 className="text-sm font-semibold text-text mb-4">
-            Asset Performance (ROI)
-          </h3>
+          <h2 className="mb-4 text-sm font-semibold text-text">Asset performance (ROI)</h2>
           <AssetPerformanceChart entries={performanceEntries} />
         </Card>
         <Card>
-          <h3 className="text-sm font-semibold text-text mb-4">
-            Concentration
-          </h3>
+          <h2 className="mb-4 text-sm font-semibold text-text">Concentration</h2>
           <ConcentrationChart entries={concentrationEntries} />
         </Card>
       </div>

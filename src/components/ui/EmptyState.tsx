@@ -1,8 +1,8 @@
-import React from "react";
+import type { ReactNode } from "react";
 import Button from "./Button";
 
 interface EmptyStateProps {
-  icon?: string;
+  icon?: ReactNode;
   title: string;
   description?: string;
   actionLabel?: string;
@@ -19,13 +19,15 @@ export default function EmptyState({
   className = "",
 }: EmptyStateProps) {
   return (
-    <div
-      className={`flex flex-col items-center justify-center py-16 text-center ${className}`}
-    >
-      <span className="text-4xl mb-4">{icon}</span>
-      <h3 className="text-lg font-medium text-text mb-2">{title}</h3>
+    <div className={`flex flex-col items-center justify-center px-4 py-16 text-center ${className}`}>
+      <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-muted text-2xl text-primary">
+        {icon}
+      </span>
+      <h3 className="text-base font-semibold tracking-[-0.01em] text-text">{title}</h3>
       {description && (
-        <p className="text-secondary text-sm max-w-md mb-6">{description}</p>
+        <p className="mb-6 mt-2 max-w-md text-sm leading-6 text-secondary">
+          {description}
+        </p>
       )}
       {actionLabel && onAction && (
         <Button variant="primary" onClick={onAction}>

@@ -1,53 +1,88 @@
 "use client";
 
 import { useTransition } from "react";
+import { CheckCheck, Check } from "lucide-react";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/notifications";
+import PageHeader from "@/components/ui/PageHeader";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import EmptyState from "@/components/ui/EmptyState";
+import Badge from "@/components/ui/Badge";
 
 type Item = {
-  id: string; title: string; message: string; createdAt: Date;
-  readAt: Date | null; symbol: string; emailStatus: string;
+  id: string;
+  title: string;
+  message: string;
+  createdAt: Date;
+  readAt: Date | null;
+  symbol: string;
+  emailStatus: string;
 };
 
-export default function NotificationsView({ items, unreadCount }: { items: Item[]; unreadCount: number }) {
+export default function NotificationsView({
+  items,
+  unreadCount,
+}: {
+  items: Item[];
+  unreadCount: number;
+}) {
   const [pending, startTransition] = useTransition();
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-text">Notifications</h1>
-          <p className="mt-1 text-sm text-secondary">{unreadCount} unread</p>
-        </div>
-        <button disabled={pending || unreadCount === 0}
-          onClick={() => startTransition(() => { void markAllNotificationsRead(); })}
-          className="rounded-lg border border-white/10 px-3 py-2 text-sm text-text disabled:opacity-50">
-          Mark all as read
-        </button>
-      </div>
+    <section className="space-y-6">
+      <PageHeader
+        eyebrow="Inbox"
+        title="Notifications"
+        description={`${unreadCount} unread · Price-alert updates and delivery status for your account.`}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={pending || unreadCount === 0}
+            onClick={() => startTransition(() => { void markAllNotificationsRead(); })}
+          >
+            <CheckCheck size={15} /> Mark all as read
+          </Button>
+        }
+      />
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-white/10 p-8 text-center">
-          <p className="font-medium text-text">You are all caught up</p>
-          <p className="mt-1 text-sm text-secondary">Price-alert notifications will appear here.</p>
-        </div>
+        <Card>
+          <EmptyState
+            icon="✓"
+            title="You are all caught up"
+            description="Price-alert notifications will appear here."
+          />
+        </Card>
       ) : (
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.id} className={`rounded-xl border p-4 ${item.readAt ? "border-white/5 bg-surface" : "border-primary/30 bg-primary/5"}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-text">{item.title}</p>
-                  <p className="mt-1 text-sm text-secondary">{item.message}</p>
-                  <p className="mt-2 text-xs text-secondary">{new Date(item.createdAt).toLocaleString()} · Email: {item.emailStatus}</p>
+            <li key={item.id}>
+              <Card className={item.readAt ? "" : "border-primary/25 bg-primary/[0.035]"}>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-text">{item.title}</p>
+                      {!item.readAt && <Badge variant="primary">New</Badge>}
+                    </div>
+                    <p className="mt-1.5 text-sm leading-6 text-secondary">{item.message}</p>
+                    <p className="mt-3 text-xs text-muted">
+                      {new Date(item.createdAt).toLocaleString()} · Email: {item.emailStatus}
+                    </p>
+                  </div>
+                  {!item.readAt && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => startTransition(() => { void markNotificationRead(item.id); })}
+                      aria-label={`Mark notification ${item.title} as read`}
+                    >
+                      <Check size={15} /> <span className="hidden sm:inline">Mark read</span>
+                    </Button>
+                  )}
                 </div>
-                {!item.readAt && (
-                  <button disabled={pending}
-                    onClick={() => startTransition(() => { void markNotificationRead(item.id); })}
-                    className="shrink-0 text-xs text-primary hover:underline">
-                    Mark read
-                  </button>
-                )}
-              </div>
+              </Card>
             </li>
           ))}
         </ul>

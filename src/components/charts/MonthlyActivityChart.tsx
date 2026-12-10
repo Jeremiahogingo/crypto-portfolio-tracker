@@ -10,7 +10,6 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Bar } from "react-chartjs-2";
-
 import type { ActivityPoint } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
 import {
@@ -34,14 +33,9 @@ export default function MonthlyActivityChart({
 
   if (points.length === 0) {
     return (
-      <div
-        className="flex flex-col items-center justify-center text-center"
-        style={{ height }}
-      >
+      <div className="flex flex-col items-center justify-center text-center" style={{ height }}>
         <span className="mb-2 text-3xl">📊</span>
-        <p className="text-sm text-secondary">
-          No trading activity recorded yet.
-        </p>
+        <p className="text-sm text-secondary">No trading activity recorded yet.</p>
       </div>
     );
   }
@@ -52,54 +46,35 @@ export default function MonthlyActivityChart({
       {
         label: "Buys",
         data: points.map((point) => point.buys),
-        backgroundColor: "rgba(34,197,94,0.75)",
-        borderRadius: 4,
+        backgroundColor: `${chartTheme.accent}cc`,
+        borderRadius: 5,
       },
       {
         label: "Sells",
         data: points.map((point) => point.sells),
-        backgroundColor: "rgba(239,68,68,0.75)",
-        borderRadius: 4,
+        backgroundColor: `${chartTheme.danger}cc`,
+        borderRadius: 5,
       },
     ],
   };
 
   const baseOptions = getCartesianChartOptions<"bar">(chartTheme);
-
   const options: ChartOptions<"bar"> = {
     ...baseOptions,
-
     plugins: {
       ...baseOptions.plugins,
-
-      legend: {
-        ...baseOptions.plugins?.legend,
-        position: "bottom",
-      },
-
+      legend: { ...baseOptions.plugins?.legend, position: "bottom" },
       tooltip: {
         ...baseOptions.plugins?.tooltip,
         callbacks: {
           label: (context) =>
-            ` ${context.dataset.label}: $${Number(context.raw).toLocaleString(
-              undefined,
-              { maximumFractionDigits: 0 },
-            )}`,
+            ` ${context.dataset.label}: $${Number(context.raw).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
         },
       },
     },
-
     scales: {
       ...baseOptions.scales,
-
-      x: {
-        ...baseOptions.scales?.x,
-        grid: {
-          ...baseOptions.scales?.x?.grid,
-          display: false,
-        },
-      },
-
+      x: { ...baseOptions.scales?.x, grid: { ...baseOptions.scales?.x?.grid, display: false } },
       y: {
         ...baseOptions.scales?.y,
         ticks: {

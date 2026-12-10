@@ -1,21 +1,20 @@
-//src/components/ui/Badge.tsx
-import React from "react";
+import type { ReactNode } from "react";
 
 type BadgeVariant = "success" | "danger" | "warning" | "primary" | "neutral";
 
 interface BadgeProps {
-  children: React.ReactNode;
+  children: ReactNode;
   variant?: BadgeVariant;
   size?: "sm" | "md";
   className?: string;
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  success: "bg-success/10 text-success border-success/20",
-  danger: "bg-danger/10 text-danger border-danger/20",
-  warning: "bg-warning/10 text-warning border-warning/20",
-  primary: "bg-primary/10 text-primary border-primary/20",
-  neutral: "bg-white/5 text-secondary border-white/10",
+  success: "border-success/20 bg-success/10 text-success",
+  danger: "border-danger/20 bg-danger/10 text-danger",
+  warning: "border-warning/20 bg-warning/10 text-warning",
+  primary: "border-primary/25 bg-primary/10 text-primary",
+  neutral: "border-border bg-surface-muted text-secondary",
 };
 
 export default function Badge({
@@ -26,11 +25,9 @@ export default function Badge({
 }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border font-medium ${
+      className={`inline-flex items-center rounded-md border font-semibold tracking-[0.01em] ${
         variantStyles[variant]
-      } ${
-        size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm"
-      } ${className}`}
+      } ${size === "sm" ? "px-2 py-1 text-[10px]" : "px-2.5 py-1.5 text-xs"} ${className}`}
     >
       {children}
     </span>

@@ -12,7 +12,6 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Line } from "react-chartjs-2";
-
 import type { InvestmentPoint } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
 import {
@@ -20,15 +19,7 @@ import {
   getCartesianChartOptions,
 } from "@/utils/chartTheme";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Filler,
-  Tooltip,
-  Legend,
-);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 interface InvestmentTimelineChartProps {
   points: InvestmentPoint[];
@@ -44,14 +35,9 @@ export default function InvestmentTimelineChart({
 
   if (points.length === 0) {
     return (
-      <div
-        className="flex flex-col items-center justify-center text-center"
-        style={{ height }}
-      >
+      <div className="flex flex-col items-center justify-center text-center" style={{ height }}>
         <span className="mb-2 text-3xl">📈</span>
-        <p className="text-sm text-secondary">
-          Add transactions to see your investment timeline.
-        </p>
+        <p className="text-sm text-secondary">Add transactions to see your investment timeline.</p>
       </div>
     );
   }
@@ -63,42 +49,33 @@ export default function InvestmentTimelineChart({
         label: "Net invested",
         data: points.map((point) => point.cumulative),
         fill: true,
-        borderColor: "#3B82F6",
-        backgroundColor: "rgba(59, 130, 246, 0.1)",
+        borderColor: chartTheme.accent,
+        backgroundColor: `${chartTheme.accent}20`,
         tension: 0.4,
         pointRadius: 3,
-        pointBackgroundColor: "#3B82F6",
+        pointBackgroundColor: chartTheme.accent,
+        pointBorderColor: chartTheme.surface,
+        pointBorderWidth: 2,
       },
     ],
   };
 
   const baseOptions = getCartesianChartOptions<"line">(chartTheme);
-
   const options: ChartOptions<"line"> = {
     ...baseOptions,
-
     plugins: {
       ...baseOptions.plugins,
-
-      legend: {
-        ...baseOptions.plugins?.legend,
-        display: false,
-      },
-
+      legend: { ...baseOptions.plugins?.legend, display: false },
       tooltip: {
         ...baseOptions.plugins?.tooltip,
         callbacks: {
           label: (context) =>
-            `$${Number(context.raw).toLocaleString(undefined, {
-              maximumFractionDigits: 0,
-            })}`,
+            `$${Number(context.raw).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
         },
       },
     },
-
     scales: {
       ...baseOptions.scales,
-
       y: {
         ...baseOptions.scales?.y,
         ticks: {
