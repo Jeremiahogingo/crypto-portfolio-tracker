@@ -1,16 +1,9 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import Script from "next/script";
 
 import "./globals.css";
 
 import Providers from "@/components/layout/Providers";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
 
 const themeBootstrap = `
 (function () {
@@ -55,7 +48,7 @@ export default function RootLayout({
       <head>
         <meta name="theme-color" content="#0b0d10" />
       </head>
-      <body className={`${inter.variable} ${inter.className}`}>
+      <body>
         <Script
           id="theme-bootstrap"
           strategy="beforeInteractive"
