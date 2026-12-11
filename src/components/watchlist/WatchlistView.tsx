@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -24,6 +24,7 @@ export default function WatchlistView({ initialCoinIds }: WatchlistViewProps) {
     {
       ids: initialCoinIds,
       per_page: Math.max(initialCoinIds.length, 1),
+      sparkline: true,
     },
     {
       enabled: initialCoinIds.length > 0,
@@ -60,7 +61,7 @@ export default function WatchlistView({ initialCoinIds }: WatchlistViewProps) {
 
       {initialCoinIds.length === 0 ? (
         <EmptyState
-          icon="⭐"
+          icon={<Star size={21} strokeWidth={1.8} aria-hidden="true" />}
           title="Your watchlist is empty"
           description="Add coins you want to keep an eye on. Prices update live."
           actionLabel="Add your first coin"
@@ -69,7 +70,7 @@ export default function WatchlistView({ initialCoinIds }: WatchlistViewProps) {
       ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {initialCoinIds.map((id) => (
-            <Card key={id}>
+            <Card key={id} className="min-h-[248px]">
               <div className="mb-4 flex items-center gap-3">
                 <Skeleton className="h-10 w-10 rounded-full" />
                 <div className="flex-1">
@@ -79,13 +80,22 @@ export default function WatchlistView({ initialCoinIds }: WatchlistViewProps) {
               </div>
               <Skeleton className="mb-2 h-7 w-28" />
               <Skeleton className="h-4 w-16" />
+              <div className="mt-5 border-t border-border/70 pt-3">
+                <Skeleton className="mb-2 h-2 w-16" />
+                <Skeleton className="h-[68px] w-full" />
+              </div>
             </Card>
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {orderedCoins.map((coin) => (
-            <CoinCard key={coin.id} coin={coin} onRemove={handleRemove} />
+            <CoinCard
+              key={coin.id}
+              coin={coin}
+              marketSource={meta?.source}
+              onRemove={handleRemove}
+            />
           ))}
         </div>
       )}
