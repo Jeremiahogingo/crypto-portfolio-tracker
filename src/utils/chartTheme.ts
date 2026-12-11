@@ -10,29 +10,34 @@ export interface ChartTheme {
   tooltipBackground: string;
   tooltipTitle: string;
   tooltipBody: string;
+  accent: string;
+  danger: string;
 }
 
 const CHART_THEMES: Record<Theme, ChartTheme> = {
   dark: {
-    text: "#CBD5E1",
-    mutedText: "#94A3B8",
-    grid: "rgba(148, 163, 184, 0.14)",
-    border: "#273449",
-    surface: "#111827",
-    tooltipBackground: "#182235",
-    tooltipTitle: "#F8FAFC",
-    tooltipBody: "#CBD5E1",
+    text: "#eceef1",
+    mutedText: "#8c949e",
+    grid: "rgba(140, 148, 158, 0.14)",
+    border: "#242a31",
+    surface: "#131619",
+    tooltipBackground: "#20262d",
+    tooltipTitle: "#eceef1",
+    tooltipBody: "#c3c9d0",
+    accent: "#7ee0b4",
+    danger: "#f26b63",
   },
-
   light: {
-    text: "#334155",
-    mutedText: "#64748B",
-    grid: "rgba(100, 116, 139, 0.18)",
-    border: "#E2E8F0",
-    surface: "#FFFFFF",
-    tooltipBackground: "#0F172A",
-    tooltipTitle: "#F8FAFC",
-    tooltipBody: "#CBD5E1",
+    text: "#15181c",
+    mutedText: "#646d78",
+    grid: "rgba(100, 109, 120, 0.16)",
+    border: "#e2e5ea",
+    surface: "#ffffff",
+    tooltipBackground: "#ffffff",
+    tooltipTitle: "#15181c",
+    tooltipBody: "#646d78",
+    accent: "#0e7a56",
+    danger: "#c9423a",
   },
 };
 
@@ -40,25 +45,16 @@ export function getChartTheme(theme: Theme): ChartTheme {
   return CHART_THEMES[theme];
 }
 
-/**
- * Shared defaults for Cartesian line and bar charts.
- *
- * Chart.js models ChartOptions using chart-specific conditional types.
- * The shared options below are valid for both supported chart types,
- * but TypeScript cannot verify that against an unresolved generic TType.
- */
 export function getCartesianChartOptions<
   TType extends "line" | "bar",
 >(theme: ChartTheme): ChartOptions<TType> {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
-
     interaction: {
       intersect: false,
       mode: "index",
     },
-
     plugins: {
       legend: {
         labels: {
@@ -69,7 +65,6 @@ export function getCartesianChartOptions<
           boxWidth: 8,
         },
       },
-
       tooltip: {
         backgroundColor: theme.tooltipBackground,
         titleColor: theme.tooltipTitle,
@@ -81,49 +76,28 @@ export function getCartesianChartOptions<
         displayColors: true,
       },
     },
-
     scales: {
       x: {
-        grid: {
-          color: theme.grid,
-          drawTicks: false,
-        },
-        border: {
-          color: theme.border,
-        },
-        ticks: {
-          color: theme.mutedText,
-        },
+        grid: { color: theme.grid, drawTicks: false },
+        border: { color: theme.border },
+        ticks: { color: theme.mutedText },
       },
-
       y: {
-        grid: {
-          color: theme.grid,
-          drawTicks: false,
-        },
-        border: {
-          display: false,
-        },
-        ticks: {
-          color: theme.mutedText,
-        },
+        grid: { color: theme.grid, drawTicks: false },
+        border: { display: false },
+        ticks: { color: theme.mutedText },
       },
     },
   };
-
   return options as unknown as ChartOptions<TType>;
 }
 
-/**
- * Shared defaults for doughnut charts.
- */
 export function getDoughnutChartOptions(
   theme: ChartTheme,
 ): ChartOptions<"doughnut"> {
   return {
     responsive: true,
     maintainAspectRatio: false,
-
     plugins: {
       legend: {
         position: "bottom",
@@ -135,7 +109,6 @@ export function getDoughnutChartOptions(
           boxWidth: 8,
         },
       },
-
       tooltip: {
         backgroundColor: theme.tooltipBackground,
         titleColor: theme.tooltipTitle,

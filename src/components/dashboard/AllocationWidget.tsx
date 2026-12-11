@@ -11,6 +11,8 @@ import {
 import type { ChartOptions } from "chart.js";
 
 import Card from "@/components/ui/Card";
+import ChartEmptyState from "@/components/charts/ChartEmptyState";
+import { PieChart } from "lucide-react";
 import { useHoldingsWithPrices } from "@/hooks/useHoldingsWithPrices";
 import { formatPrice } from "@/utils/format";
 import type { Holding } from "@/db/schema";
@@ -91,14 +93,15 @@ export default function AllocationWidget({
       </h3>
 
       {allocation.length === 0 ? (
-        <div className="flex h-[260px] flex-col items-center justify-center text-center">
-          <span className="mb-2 text-3xl">📊</span>
-          <p className="text-sm text-secondary">
-            {isLoadingPrices && rawHoldings.length > 0
+        <ChartEmptyState
+          icon={PieChart}
+          height={260}
+          message={
+            isLoadingPrices && rawHoldings.length > 0
               ? "Loading prices…"
-              : "Add holdings to see your allocation"}
-          </p>
-        </div>
+              : "Add holdings to see your allocation"
+          }
+        />
       ) : (
         <div className="w-full" style={{ height: 260 }}>
           <Doughnut data={data} options={options} />

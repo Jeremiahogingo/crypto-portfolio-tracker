@@ -1,7 +1,6 @@
-// src/app/(dashboard)/page.tsx
-//
 // Dashboard — server component.
 
+import PageHeader from "@/components/ui/PageHeader";
 import { getAllTransactions, getDefaultPortfolio, getHoldings } from "@/lib/portfolio/queries";
 import PortfolioSnapshot from "@/components/dashboard/PortfolioSnapshot";
 import HoldingsPreview from "@/components/dashboard/HoldingsPreview";
@@ -24,33 +23,31 @@ export default async function DashboardPage() {
       ])
     : [[], []];
 
-  // Timeline is transaction-derived — no prices needed — so it can be
-  // computed on the server. Pass the points array to the client chart,
-  // which only handles rendering.
   const investmentPoints = computeInvestmentTimeline(transactions);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-text">Dashboard</h1>
+      <PageHeader
+        eyebrow="Overview"
+        title="Dashboard"
+        description="A clear view of your portfolio, investment activity and the wider crypto market."
+      />
 
       <PortfolioSnapshot rawHoldings={holdings} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
-          <h3 className="text-sm font-semibold text-text mb-4">
-            Investment Timeline
-          </h3>
-          <InvestmentTimelineChart
-            points={investmentPoints}
-            height={280}
-          />
+          <h2 className="mb-4 text-sm font-semibold text-text">
+            Investment timeline
+          </h2>
+          <InvestmentTimelineChart points={investmentPoints} height={280} />
         </Card>
         <AllocationWidget rawHoldings={holdings} />
       </div>
 
       <HoldingsPreview rawHoldings={holdings} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <TopMovers />
         <MarketNews />
       </div>

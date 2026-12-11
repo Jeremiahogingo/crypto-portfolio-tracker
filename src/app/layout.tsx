@@ -1,31 +1,10 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import Script from "next/script";
 
 import "./globals.css";
 
 import Providers from "@/components/layout/Providers";
 
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-/**
- * Runs before React hydration to apply the persisted theme.
- *
- * This must use the same storage key, supported values, default theme,
- * HTML class and data attribute as ThemeContext.
- *
- * It deliberately does not:
- * - Render conditionally based on typeof window.
- * - Modify localStorage.
- * - Manage React state.
- * - Register event listeners.
- *
- * ThemeContext remains the single source of truth for theme state.
- */
 const themeBootstrap = `
 (function () {
   var root = document.documentElement;
@@ -33,7 +12,6 @@ const themeBootstrap = `
 
   try {
     var savedTheme = localStorage.getItem("theme");
-
     if (savedTheme === "dark" || savedTheme === "light") {
       theme = savedTheme;
     }
@@ -44,13 +22,9 @@ const themeBootstrap = `
   root.classList.toggle("dark", theme === "dark");
   root.dataset.theme = theme;
 
-  var themeColor = document.querySelector(
-    'meta[name="theme-color"]'
-  );
-
+  var themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) {
-    themeColor.content =
-      theme === "dark" ? "#0B1220" : "#F4F7FC";
+    themeColor.content = theme === "dark" ? "#0b0d10" : "#f3f4f6";
   }
 })();
 `;
@@ -70,30 +44,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="en"
-      className="dark"
-      suppressHydrationWarning
-    >
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        <meta
-          name="theme-color"
-          content="#0B1220"
-        />
+        <meta name="theme-color" content="#0b0d10" />
       </head>
-
-      <body className={`${inter.variable} ${inter.className}`}>
+      <body>
         <Script
           id="theme-bootstrap"
           strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: themeBootstrap,
-          }}
+          dangerouslySetInnerHTML={{ __html: themeBootstrap }}
         />
-
-        <Providers>
-          {children}
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

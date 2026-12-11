@@ -1,7 +1,8 @@
-//src/components/ui/Modal.tsx
+// Shared modal surface with theme-aware overlay, borders and elevation.
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
 
 interface ModalProps {
   isOpen: boolean;
@@ -19,11 +20,13 @@ export default function Modal({
   className = "",
 }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
     };
+
     if (isOpen) document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
@@ -33,19 +36,29 @@ export default function Modal({
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
-      onClick={(e) => e.target === overlayRef.current && onClose()}
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in"
+      style={{ backgroundColor: "var(--app-overlay)" }}
+      onClick={(event) => event.target === overlayRef.current && onClose()}
     >
       <div
-        className={`w-full max-w-md bg-surface rounded-2xl border border-white/10 shadow-2xl ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`w-full max-w-md rounded-2xl border border-border bg-surface shadow-2xl ${className}`}
+        style={{ boxShadow: "var(--app-modal-shadow)" }}
       >
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
-          <h2 className="text-lg font-semibold text-text">{title}</h2>
+        <div className="flex items-center justify-between border-b border-border p-6">
+          <h2 id={titleId} className="text-lg font-semibold text-text">
+            {title}
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-secondary hover:text-text transition-colors"
+            aria-label="Close dialog"
+            className="rounded-lg p-2 text-secondary transition-colors hover:bg-surface-muted hover:text-text"
           >
-            ✕
+            <X size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
         <div className="p-6">{children}</div>

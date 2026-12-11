@@ -20,10 +20,10 @@ export default function MarketNews() {
   if (isLoading) {
     return (
       <Card>
-        <Skeleton className="h-4 w-28 mb-4" />
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="mb-4">
-            <Skeleton className="h-4 w-full mb-2" />
+        <Skeleton className="mb-4 h-4 w-28" />
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className="mb-4">
+            <Skeleton className="mb-2 h-4 w-full" />
             <Skeleton className="h-3 w-2/3" />
           </div>
         ))}
@@ -33,9 +33,9 @@ export default function MarketNews() {
 
   return (
     <Card className="h-full">
-      <h3 className="text-sm font-semibold text-text mb-4">Market News</h3>
+      <h3 className="mb-4 text-sm font-semibold text-text">Market News</h3>
       {articles.length === 0 ? (
-        <p className="text-sm text-secondary py-4">No news available.</p>
+        <p className="py-4 text-sm text-secondary">No news available.</p>
       ) : (
         <div className="space-y-4">
           {articles.map((item) => (
@@ -44,19 +44,19 @@ export default function MarketNews() {
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group block border-b border-white/5 pb-4 last:border-0 last:pb-0"
+              className="group block border-b border-border pb-4 last:border-0 last:pb-0"
             >
-              <h4 className="text-sm font-medium text-text group-hover:text-primary transition-colors line-clamp-2">
+              <h4 className="line-clamp-2 text-sm font-medium text-text transition-colors group-hover:text-primary">
                 {item.title}
               </h4>
-              <p className="text-xs text-secondary mt-1 line-clamp-2">
+              <p className="mt-1 line-clamp-2 text-xs text-secondary">
                 {item.description}
               </p>
-              <div className="flex items-center gap-2 mt-2">
+              <div className="mt-2 flex items-center gap-2">
                 <Badge variant="neutral" size="sm">
                   {item.source}
                 </Badge>
-                <span className="w-1 h-1 rounded-full bg-secondary" />
+                <span className="h-1 w-1 rounded-full bg-secondary" />
                 <span className="text-xs text-secondary">
                   {formatRelativeTime(item.publishedAt)}
                 </span>

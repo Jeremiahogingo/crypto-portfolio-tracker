@@ -8,6 +8,8 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
+import { PieChart } from "lucide-react";
+import ChartEmptyState from "@/components/charts/ChartEmptyState";
 
 import type { ConcentrationEntry } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
@@ -45,15 +47,11 @@ export default function ConcentrationChart({
 
   if (entries.length === 0) {
     return (
-      <div
-        className="flex flex-col items-center justify-center text-center"
-        style={{ height }}
-      >
-        <span className="mb-2 text-3xl">🥧</span>
-        <p className="text-sm text-secondary">
-          Add holdings to see your concentration.
-        </p>
-      </div>
+      <ChartEmptyState
+        icon={PieChart}
+        height={height}
+        message="Add holdings to see your concentration."
+      />
     );
   }
 

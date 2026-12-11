@@ -10,7 +10,8 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Bar } from "react-chartjs-2";
-
+import { BarChart3 } from "lucide-react";
+import ChartEmptyState from "@/components/charts/ChartEmptyState";
 import type { PerformanceEntry } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
 import {
@@ -34,15 +35,11 @@ export default function AssetPerformanceChart({
 
   if (entries.length === 0) {
     return (
-      <div
-        className="flex flex-col items-center justify-center text-center"
-        style={{ height }}
-      >
-        <span className="mb-2 text-3xl">📉</span>
-        <p className="text-sm text-secondary">
-          Add holdings to compare performance across coins.
-        </p>
-      </div>
+      <ChartEmptyState
+        icon={BarChart3}
+        height={height}
+        message="Add holdings to compare performance across coins."
+      />
     );
   }
 
@@ -53,29 +50,20 @@ export default function AssetPerformanceChart({
         label: "ROI %",
         data: entries.map((entry) => entry.roiPercent),
         backgroundColor: entries.map((entry) =>
-          entry.roiPercent >= 0
-            ? "rgba(34,197,94,0.8)"
-            : "rgba(239,68,68,0.8)",
+          entry.roiPercent >= 0 ? `${chartTheme.accent}cc` : `${chartTheme.danger}cc`,
         ),
-        borderRadius: 4,
+        borderRadius: 5,
       },
     ],
   };
 
   const baseOptions = getCartesianChartOptions<"bar">(chartTheme);
-
   const options: ChartOptions<"bar"> = {
     ...baseOptions,
     indexAxis: "y",
-
     plugins: {
       ...baseOptions.plugins,
-
-      legend: {
-        ...baseOptions.plugins?.legend,
-        display: false,
-      },
-
+      legend: { ...baseOptions.plugins?.legend, display: false },
       tooltip: {
         ...baseOptions.plugins?.tooltip,
         callbacks: {
@@ -83,25 +71,13 @@ export default function AssetPerformanceChart({
         },
       },
     },
-
     scales: {
       ...baseOptions.scales,
-
       x: {
         ...baseOptions.scales?.x,
-        ticks: {
-          ...baseOptions.scales?.x?.ticks,
-          callback: (value) => `${value}%`,
-        },
+        ticks: { ...baseOptions.scales?.x?.ticks, callback: (value) => `${value}%` },
       },
-
-      y: {
-        ...baseOptions.scales?.y,
-        grid: {
-          ...baseOptions.scales?.y?.grid,
-          display: false,
-        },
-      },
+      y: { ...baseOptions.scales?.y, grid: { ...baseOptions.scales?.y?.grid, display: false } },
     },
   };
 
