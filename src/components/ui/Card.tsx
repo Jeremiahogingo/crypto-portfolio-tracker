@@ -15,9 +15,13 @@ export default function Card({
 }: CardProps) {
   return (
     <section
-      className={`relative rounded-2xl border bg-surface p-5 shadow-sm transition-colors duration-150 sm:p-6 ${
+      className={`relative min-w-0 rounded-2xl border bg-surface p-5 shadow-[var(--app-shadow)] transition-[border-color,box-shadow] duration-150 sm:p-6 ${
         gradientBorder ? "border-primary/25" : "border-border"
-      } ${hover ? "hover:border-border-strong hover:shadow-md" : ""} ${className}`}
+      } ${
+        hover
+          ? "hover:border-border-strong hover:shadow-[var(--app-shadow-hover)]"
+          : ""
+      } ${className}`}
     >
       {children}
     </section>

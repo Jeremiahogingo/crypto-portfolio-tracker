@@ -9,20 +9,28 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#09090B",
-        surface: "#111827",
-        primary: "#3B82F6",
-        success: "#22C55E",
-        danger: "#EF4444",
-        warning: "#F59E0B",
-        text: "#F8FAFC",
-        secondary: "#94A3B8",
+        background: "var(--app-background)",
+        surface: "var(--app-surface)",
+        primary: "var(--app-primary)",
+        success: "var(--app-success)",
+        danger: "var(--app-danger)",
+        warning: "var(--app-warning)",
+        text: "var(--app-text)",
+        secondary: "var(--app-secondary)",
       },
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
+        sans: [
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "sans-serif",
+        ],
       },
     },
   },
   plugins: [],
 };
+
 export default config;

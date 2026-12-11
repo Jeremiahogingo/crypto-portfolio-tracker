@@ -33,7 +33,8 @@ export default function MobileSidebar({
     <div className="fixed inset-0 z-50 lg:hidden" role="presentation">
       <button
         type="button"
-        className="absolute inset-0 h-full w-full bg-black/65 backdrop-blur-[2px]"
+        style={{ backgroundColor: "var(--app-overlay)" }}
+        className="absolute inset-0 h-full w-full backdrop-blur-[2px]"
         onClick={onClose}
         aria-label="Close navigation"
       />
