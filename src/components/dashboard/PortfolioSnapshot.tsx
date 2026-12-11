@@ -8,6 +8,7 @@
 
 "use client";
 
+import { Activity, Coins, TrendingUp, Wallet } from "lucide-react";
 import StatCard from "@/components/dashboard/StatCard";
 import { useHoldingsWithPrices } from "@/hooks/useHoldingsWithPrices";
 import {
@@ -75,7 +76,7 @@ export default function PortfolioSnapshot({
           summary.change24hValue === null ||
           summary.change24hValue >= 0
         }
-        icon="💰"
+        icon={Wallet}
       />
 
       <StatCard
@@ -85,7 +86,7 @@ export default function PortfolioSnapshot({
           summary.change24hValue === null ||
           summary.change24hValue >= 0
         }
-        icon="📈"
+        icon={Activity}
       />
 
       <StatCard
@@ -100,7 +101,7 @@ export default function PortfolioSnapshot({
           summary.totalPnl === null ||
           summary.totalPnl >= 0
         }
-        icon="🏆"
+        icon={TrendingUp}
       />
 
       <StatCard
@@ -108,7 +109,7 @@ export default function PortfolioSnapshot({
         value={`${summary.assetCount} ${
           summary.assetCount === 1 ? "coin" : "coins"
         }`}
-        icon="🪙"
+        icon={Coins}
         positive
       />
     </div>

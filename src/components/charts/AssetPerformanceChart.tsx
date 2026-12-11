@@ -10,6 +10,8 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { BarChart3 } from "lucide-react";
+import ChartEmptyState from "@/components/charts/ChartEmptyState";
 import type { PerformanceEntry } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
 import {
@@ -33,10 +35,11 @@ export default function AssetPerformanceChart({
 
   if (entries.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center" style={{ height }}>
-        <span className="mb-2 text-3xl">📉</span>
-        <p className="text-sm text-secondary">Add holdings to compare performance across coins.</p>
-      </div>
+      <ChartEmptyState
+        icon={BarChart3}
+        height={height}
+        message="Add holdings to compare performance across coins."
+      />
     );
   }
 

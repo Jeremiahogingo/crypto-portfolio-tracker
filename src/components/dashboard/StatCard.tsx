@@ -1,3 +1,4 @@
+import { BarChart3, type LucideIcon } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 
@@ -5,7 +6,7 @@ interface StatCardProps {
   title: string;
   value: string;
   change?: string;
-  icon?: string;
+  icon?: LucideIcon;
   positive?: boolean;
   gradientBorder?: boolean;
 }
@@ -14,7 +15,7 @@ export default function StatCard({
   title,
   value,
   change,
-  icon = "📊",
+  icon: Icon = BarChart3,
   positive = true,
   gradientBorder = false,
 }: StatCardProps) {
@@ -34,8 +35,8 @@ export default function StatCard({
             </div>
           )}
         </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-lg">
-          {icon}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
         </span>
       </div>
     </Card>

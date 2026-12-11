@@ -3,7 +3,7 @@
 
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Layers3, Pencil, Trash2 } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -39,7 +39,7 @@ export default function HoldingsTable({
   if (holdings.length === 0) {
     return (
       <EmptyState
-        icon="📊"
+        icon={<Layers3 size={21} strokeWidth={1.8} aria-hidden="true" />}
         title="No holdings yet"
         description="Add your first coin to start tracking your portfolio."
         actionLabel={onAdd ? "Add holding" : undefined}

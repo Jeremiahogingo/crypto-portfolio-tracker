@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, ReceiptText, Trash2 } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import SearchInput from "@/components/ui/SearchInput";
 import EmptyState from "@/components/ui/EmptyState";
@@ -70,7 +70,7 @@ export default function TransactionHistory({
   if (transactions.length === 0) {
     return (
       <EmptyState
-        icon="📒"
+        icon={<ReceiptText size={21} strokeWidth={1.8} aria-hidden="true" />}
         title="No transactions yet"
         description="Record your first buy or sell to start building your ledger."
       />

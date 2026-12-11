@@ -3,7 +3,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ReceiptText } from "lucide-react";
+import { Activity, Landmark, Plus, ReceiptText, TrendingUp, Wallet } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -93,13 +93,20 @@ export default function PortfolioView({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card hover gradientBorder>
-          <p className="text-xs font-medium uppercase tracking-wide text-secondary">{portfolioValueLabel}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-text tabular-nums">{displayedPortfolioValue}</p>
-          {summary.assetCount > 0 && (
-            <p className="mt-1 text-xs text-secondary">
-              {summary.assetCount} {summary.assetCount === 1 ? "asset" : "assets"}
-            </p>
-          )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-secondary">{portfolioValueLabel}</p>
+              <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-text tabular-nums">{displayedPortfolioValue}</p>
+              {summary.assetCount > 0 && (
+                <p className="mt-1 text-xs text-secondary">
+                  {summary.assetCount} {summary.assetCount === 1 ? "asset" : "assets"}
+                </p>
+              )}
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <Wallet size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
           {!summary.hasCompleteValuation && hasHoldings && (
             <p className="mt-2 text-xs leading-5 text-secondary">
               {summary.pricedCount} of {summary.totalHoldings} holdings have verified live prices.
@@ -111,23 +118,37 @@ export default function PortfolioView({
         </Card>
 
         <Card hover>
-          <p className="text-xs font-medium uppercase tracking-wide text-secondary">Total cost</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-text tabular-nums">{formatPrice(summary.totalCost)}</p>
-          <p className="mt-1 text-xs text-secondary">Remaining recorded cost basis</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-secondary">Total cost</p>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-text tabular-nums">{formatPrice(summary.totalCost)}</p>
+              <p className="mt-1 text-xs text-secondary">Remaining recorded cost basis</p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <Landmark size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
         </Card>
 
         <Card hover>
-          <p className="text-xs font-medium uppercase tracking-wide text-secondary">Unrealised P&amp;L</p>
-          <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
-            summary.totalPnl === null ? "text-text" : summary.totalPnl >= 0 ? "text-success" : "text-danger"
-          }`}>
-            {summary.totalPnl === null ? "Unavailable" : formatSignedCurrency(summary.totalPnl)}
-          </p>
-          {summary.totalPnlPercent !== null && (
-            <Badge variant={summary.totalPnl! >= 0 ? "success" : "danger"} className="mt-2">
-              {formatPercent(summary.totalPnlPercent)}
-            </Badge>
-          )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-secondary">Unrealised P&amp;L</p>
+              <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
+                summary.totalPnl === null ? "text-text" : summary.totalPnl >= 0 ? "text-success" : "text-danger"
+              }`}>
+                {summary.totalPnl === null ? "Unavailable" : formatSignedCurrency(summary.totalPnl)}
+              </p>
+              {summary.totalPnlPercent !== null && (
+                <Badge variant={summary.totalPnl! >= 0 ? "success" : "danger"} className="mt-2">
+                  {formatPercent(summary.totalPnlPercent)}
+                </Badge>
+              )}
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <TrendingUp size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
           {summary.totalPnl === null && hasHoldings && (
             <p className="mt-2 text-xs leading-5 text-secondary">
               A complete live valuation is required to calculate total P&amp;L.
@@ -136,17 +157,24 @@ export default function PortfolioView({
         </Card>
 
         <Card hover>
-          <p className="text-xs font-medium uppercase tracking-wide text-secondary">24h change</p>
-          <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
-            summary.change24hValue === null ? "text-text" : summary.change24hValue >= 0 ? "text-success" : "text-danger"
-          }`}>
-            {summary.change24hValue === null ? "Unavailable" : formatSignedCurrency(summary.change24hValue)}
-          </p>
-          {summary.change24hPercent !== null && (
-            <Badge variant={summary.change24hValue !== null && summary.change24hValue >= 0 ? "success" : "danger"} className="mt-2">
-              {formatPercent(summary.change24hPercent)}
-            </Badge>
-          )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-secondary">24h change</p>
+              <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
+                summary.change24hValue === null ? "text-text" : summary.change24hValue >= 0 ? "text-success" : "text-danger"
+              }`}>
+                {summary.change24hValue === null ? "Unavailable" : formatSignedCurrency(summary.change24hValue)}
+              </p>
+              {summary.change24hPercent !== null && (
+                <Badge variant={summary.change24hValue !== null && summary.change24hValue >= 0 ? "success" : "danger"} className="mt-2">
+                  {formatPercent(summary.change24hPercent)}
+                </Badge>
+              )}
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <Activity size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
         </Card>
       </div>
 

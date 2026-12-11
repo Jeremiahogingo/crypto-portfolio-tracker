@@ -12,6 +12,8 @@ import {
 } from "chart.js";
 import type { ChartOptions } from "chart.js";
 import { Line } from "react-chartjs-2";
+import { Activity } from "lucide-react";
+import ChartEmptyState from "@/components/charts/ChartEmptyState";
 import type { InvestmentPoint } from "@/lib/analytics/calc";
 import { useTheme } from "@/context/ThemeContext";
 import {
@@ -35,10 +37,11 @@ export default function InvestmentTimelineChart({
 
   if (points.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center" style={{ height }}>
-        <span className="mb-2 text-3xl">📈</span>
-        <p className="text-sm text-secondary">Add transactions to see your investment timeline.</p>
-      </div>
+      <ChartEmptyState
+        icon={Activity}
+        height={height}
+        message="Add transactions to see your investment timeline."
+      />
     );
   }
 
