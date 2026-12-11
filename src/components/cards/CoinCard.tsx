@@ -100,7 +100,7 @@ export default function CoinCard({
         </div>
       </div>
 
-      <div className="mt-auto border-t border-border/70 pt-3 mt-4">
+      <div className="mt-auto border-t border-border/70 pt-3">
         <div className="mb-1 flex items-center justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
             7-day trend
